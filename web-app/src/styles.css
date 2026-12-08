@@ -85,11 +85,11 @@ tr.up td:first-child{box-shadow:inset 3px 0 var(--green)}tr.dn td:first-child{bo
 .pc-ovr .boost{display:block;position:absolute;left:0;top:100%;margin-top:1cqw;font-size:11cqw;color:#4dff8a;text-shadow:0 1px 3px #000}
 .pc-pos{left:12cqw;top:35cqw;font-size:11.5cqw;font-weight:900;text-shadow:0 1px 3px #000c;letter-spacing:.5px}
 .pc-flag{left:12cqw;top:48cqw;font-size:11cqw}
-.pc-name{left:9cqw;right:9cqw;bottom:21cqw;text-align:center;font-weight:900;font-size:11.5cqw;text-transform:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 2px 3px #000;letter-spacing:.2px}
-.pc-stars{left:0;right:0;bottom:16cqw;text-align:center;font-size:6.5cqw;white-space:nowrap;overflow:hidden}
+.pc-name{left:9cqw;right:9cqw;bottom:27cqw;text-align:center;font-weight:900;font-size:11.5cqw;text-transform:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 2px 3px #000;letter-spacing:.2px}
+.pc-stars{left:0;right:0;bottom:19cqw;text-align:center;font-size:6.5cqw;white-space:nowrap;overflow:hidden}
 .pc-lv{right:12cqw;top:10cqw;font-size:10cqw;font-weight:900;padding:1cqw 3cqw;border-radius:3cqw;background:#000a;color:var(--acc);border:1px solid var(--acc)}
-.pc.mini .pc-ovr{font-size:25cqw;left:10cqw;top:7cqw}.pc.mini .pc-pos{font-size:13cqw;left:11cqw;top:33cqw}.pc.mini .pc-name{font-size:14cqw;bottom:20cqw}.pc.mini .pc-stars{font-size:9.5cqw;bottom:10.5cqw}
-.pc.large .pc-name{font-size:10.5cqw;bottom:23cqw}
+.pc.mini .pc-ovr{font-size:25cqw;left:10cqw;top:7cqw}.pc.mini .pc-pos{font-size:13cqw;left:11cqw;top:33cqw}.pc.mini .pc-name{font-size:14cqw;bottom:24cqw}.pc.mini .pc-stars{font-size:9.5cqw;bottom:14cqw}
+.pc.large .pc-name{font-size:10.5cqw;bottom:27cqw}
 .sti{position:absolute;right:11cqw;top:9cqw;display:flex;flex-direction:column;gap:1.5cqw;align-items:center;z-index:3}
 .sti .st{width:11cqw;height:11cqw;min-width:12px;min-height:12px;border-radius:50%;display:grid;place-items:center;color:#fff;border:1px solid #fff9}
 .sti .st .ico{width:70%;height:70%}.st.inj{background:#d62f2f}.st.red{background:#e11}.st.fit{background:#e08a14}.st.wp{background:#f0b323;color:#2a1a00}

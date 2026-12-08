@@ -183,7 +183,7 @@ export function Team() {
           <button className="rbtn" style={{ width: 32, height: 32 }} onClick={() => step(-1)}><Icon name="back" size={16} /></button>
           <b className="sp center" style={{ fontSize: 17, whiteSpace: 'nowrap' }}>{s.formationId}</b>
           <button className="rbtn" style={{ width: 32, height: 32 }} onClick={() => step(1)}><Icon name="chev" size={16} /></button></div>
-        <button className="btn sm" onClick={() => mut((x: G.Save) => G.autoSetup(x))}><Icon name="wand" size={15} /> {t('team.autoSetup')}</button>
+        <button className="btn sm" onClick={() => mut((x: G.Save) => G.autoSetup(x))}><Icon name="wand" size={15} /> {t("team.autoSetup")}</button>
         <button className="btn sec sm" onClick={() => mut((x: G.Save) => G.autoPick(x))}><Icon name="crown" size={15} /> {t('team.best11')}</button>
       </div>
       {warn && <p className="sm" style={{ color: 'var(--red)', margin: '0 0 8px' }}><Icon name="warn" size={14} /> {warn}</p>}
