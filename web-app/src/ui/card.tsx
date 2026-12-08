@@ -101,7 +101,7 @@ export const PlayerCard = React.memo(function PlayerCard({ p, variant, small, se
       {v !== 'mini' && <div className="pc-flag"><Flag cc={p.nationality} /></div>}
       {!hideStatus && <StatusIcons p={p} warnPos={warnPos} />}
       <div className="pc-name">{v === 'large' ? p.name : last}</div>
-      <div className="pc-stars"><Stars n={p.stars} max={v === 'mini' ? p.stars : 7} small={v !== 'large'} /></div>
+      <div className="pc-stars"><Stars n={p.stars} max={v === 'mini' ? p.stars : 7} small /></div>
       {v === 'large' && <div className="pc-lv">Lv {p.level}</div>}
     </div>
   );
