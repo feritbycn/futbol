@@ -59,7 +59,7 @@ export function SkorX() {
 
 function Analysis({ m, onClose, left }: { m: C.SkxMatch; onClose: () => void; left: number }) {
   const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify);
-  const hd = G.clubDef(s, m.home), ad = G.clubDef(s, m.away), cfg = clubCfg().skorx; const [type, setType] = useState<string>('result'); const [team, setTeam] = useState<'home' | 'away'>('home'); const [sc, setSc] = useState('1-1');
+  const hd = G.clubDef(s, m.home), ad = G.clubDef(s, m.away), cfg = clubCfg().skorx; const [type, setType] = useState<string>('result'); const [team, setTeam] = useState<'home' | 'away'>('home'); const [sc, setSc] = useState('1-1'); const [bp, setBp] = useState<'1' | 'X' | '2' | ''>(''); const [stake, setStake] = useState(50);
   const k = C.ensureEco(s).skx, mine = k.preds.filter((p) => p.match === m.id && p.status === 'pending');
   const squad = (id: string) => G.botSquad(G.clubDef(s, id), s.season).slice(0, 18);
   const rows: [string, number, number][] = [[t('skx.power'), m.hp, m.ap]];
@@ -76,6 +76,11 @@ function Analysis({ m, onClose, left }: { m: C.SkxMatch; onClose: () => void; le
     {type === 'score' && <div className="row2"><span className="step"><button onClick={() => setSc(`${Math.max(0, +sc[0] - 1)}-${sc[2]}`)}>−</button><b>{sc[0]}</b><button onClick={() => setSc(`${Math.min(9, +sc[0] + 1)}-${sc[2]}`)}>+</button></span><b>-</b><span className="step"><button onClick={() => setSc(`${sc[0]}-${Math.max(0, +sc[2] - 1)}`)}>−</button><b>{sc[2]}</b><button onClick={() => setSc(`${sc[0]}-${Math.min(9, +sc[2] + 1)}`)}>+</button></span><span className="sp" /><button className="btn sm" disabled={mine.some((p) => p.type === 'score') || left <= 0} onClick={() => pick('score', sc, sc)}>{t('skx.predict')}</button></div>}
     {(type === 'scorer' || type === 'motm') && <><div className="seg"><button className={team === 'home' ? 'on' : ''} onClick={() => setTeam('home')}>{hd.short}</button><button className={team === 'away' ? 'on' : ''} onClick={() => setTeam('away')}>{ad.short}</button></div>
       <div className="grid3" style={{ marginTop: 6 }}>{sq.map((p) => <button key={p.id} className="pick" disabled={mine.some((x) => x.type === type) || left <= 0} onClick={() => pick(type, p.id, p.name)}><small>{p.position}</small><br />{p.name.split(' ').slice(-1)[0]}<br /><small className="mut">{p.ovr}</small></button>)}</div></>}
+    <div className="card" style={{ marginTop: 10 }}><h3>{t('bet.slip')} · {t('bet.wallet')}: <span className="gold">{(k.wallet ?? C.BET.start).toLocaleString()} {t('bet.unit')}</span></h3>
+      <div className="grid3">{(['1', 'X', '2'] as const).map((pk) => <button key={pk} className="pick" style={bp === pk ? { background: 'linear-gradient(180deg,#ffe27a,#d9a21a)', color: '#2a1a00' } : undefined} onClick={() => setBp(bp === pk ? '' : pk)}><small>{pk}</small><br />{C.betOdds(m.hp, m.ap)[pk].toFixed(2)}</button>)}</div>
+      <div className="row2" style={{ margin: '8px 0' }}><span className="sp sm">{t('bet.stake')}</span><span className="step"><button onClick={() => setStake(Math.max(C.BET.min, stake - 10))}>−</button><b>{stake}</b><button onClick={() => setStake(Math.min(C.BET.maxStake, stake + 10))}>+</button></span></div>
+      <div className="row sm plist"><span className="sp">{t('bet.potential')}</span><b style={{ color: 'var(--green)' }}>{bp ? Math.floor(stake * C.betOdds(m.hp, m.ap)[bp]).toLocaleString() : '-'}</b></div>
+      <button className="btn full" disabled={!bp || stake > (k.wallet ?? C.BET.start)} onClick={() => { const r = mut((x: G.Save) => C.placeCoupon(x, [{ match: m.id, pick: bp as '1' | 'X' | '2' }], stake)); if (r.ok) { setBp(''); notify(t('bet.placed')); } else notify(t(r.err || 'common.error')); }}>{t('bet.create')}</button></div>
     {mine.length > 0 && <div style={{ marginTop: 8 }}>{mine.map((p) => <Tag key={p.id}>{t(`ptype.${p.type}`)}: {p.label}</Tag>)}</div>}
     <p className="sm mut">{t('skx.noMoney')}</p>
   </Modal>;
