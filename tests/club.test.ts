@@ -100,3 +100,18 @@ describe('ekonomi simülasyonları (1/7/30/90/365 gün ≈ tur/7)', () => {
     const s = mkSave('M-TR-4'); const e = C.ensureEco(s); playRounds(s, 40, { ...base, price: 2 }); expect(s.players.length).toBeGreaterThan(0); expect(C.crisisOf(s)).toBeGreaterThanOrEqual(0); expect(e.sat).toBeGreaterThanOrEqual(0);
   });
 });
+
+describe('SkorX sanal bahis cüzdanı', () => {
+  it('kupon: bahis cüzdandan düşer, kulüp parası etkilenmez, kazanç bir kez ödenir, çarpanlar bağımsız', () => {
+    const s = mkSave('M-TR-4'); const e = C.ensureEco(s); const ms = C.skxMatches(s).slice(0, 2); const m0 = s.money, w0 = C.wallet(s);
+    expect(C.placeCoupon(s, [{ match: ms[0].id, pick: '1' }, { match: ms[0].id, pick: 'X' }], 50).ok).toBe(false);
+    expect(C.placeCoupon(s, [{ match: ms[0].id, pick: '1' }], 5000).err).toBe('bet.stake');
+    expect(C.placeCoupon(s, ms.map((m) => ({ match: m.id, pick: '1' as const })), 100).ok).toBe(true); expect(e.skx.wallet).toBe(w0 - 100); expect(s.money).toBe(m0);
+    for (const m of ms) { const f = s.fixtures.find((x) => x.id === m.id)!; const sum = summarize(simulateMatch(G.matchConfig(s, f))); C.skxSettle(s, m.id, sum); C.skxSettle(s, m.id, sum); }
+    const c = e.skx.coupons![0]; expect(['won', 'lost']).toContain(c.status); expect(e.skx.wallet).toBe(w0 - 100 + (c.status === 'won' ? c.payout : 0)); expect(s.money).toBe(m0);
+    const o = C.betOdds(60, 50); expect(o['1']).toBeLessThan(o['2']); expect(1 / o['1'] + 1 / o.X + 1 / o['2']).toBeGreaterThan(1); // kasa marjı
+  });
+  it('iptal edilen maçta kupon bahis iadesi alır', () => {
+    const s = mkSave('M-TR-4'); const e = C.ensureEco(s); const m = C.skxMatches(s)[0]; const w0 = C.wallet(s); C.placeCoupon(s, [{ match: m.id, pick: '2' }], 40); C.skxVoidMatch(s, m.id); expect(e.skx.wallet).toBe(w0);
+  });
+});

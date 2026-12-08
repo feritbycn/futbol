@@ -4,7 +4,7 @@ import {
   Eco, newEco, Flow, ledgerAdd, applySat, raiseSat, fansTick, fansBump, repUpdate, pushNews, crisisStage, clubCfg, SatKind, satLevel, ledgerSum, DAYS_PER_ROUND,
   advanceSales, closeSales, newSale, SaleCtx, SaleRec, soldTotal, capacities, combineDemand, combineRefPrice, combineLimit, BIZ, bizOf, bizMatchDay, bizWeekly, bizBuildCost, bizUnlocked, bizCat, BIZ_MAX,
   stadiumRunCosts, maintCost, shopWeek, starHype, orderProduct, prodOf, prodUnitCost, genSponsorOffers, sponsorEligible, sponsorPayment, condMet, SeasonFacts, SLOTS, FAN_EVENTS, fanEventOf, fanEventCost,
-  adUse, adLeft, dayKey, jobsDone, seasonRounds, stadiumCapacity, usableFrac, forecast, recommendedPrices, CatId, BizId, ProdId, Sponsor, newSkx, NewsItem, DemandIn, curPrice, CATS, catRef,
+  adUse, adLeft, dayKey, jobsDone, seasonRounds, stadiumCapacity, usableFrac, forecast, recommendedPrices, CatId, BizId, ProdId, Sponsor, CouponLeg, newSkx, NewsItem, DemandIn, curPrice, CATS, catRef,
 } from '@fi/shared';
 import { PRED_TYPES, validPick, judge, summarize, skxLevel, MatchSummary } from '@fi/match-engine';
 import type { Save } from './state';
@@ -330,14 +330,42 @@ export function skxPredict(s: Save, matchId: string, type: string, pick: string,
 }
 /** Maç tamamlandığında (motorun gerçek sonucundan) tahminler bir kez değerlendirilir. */
 export function skxSettle(s: Save, matchId: string, sum: MatchSummary, squadNames: Record<string, string> = {}) {
-  const e = ensureEco(s), cfg = clubCfg().skorx;
+  const e = ensureEco(s), cfg = clubCfg().skorx; settleCoupons(s, matchId, sum);
   for (const p of e.skx.preds) {
     if (p.match !== matchId || p.status !== 'pending') continue;
     const j = judge(p.type, p.pick, sum); p.status = j.correct ? 'correct' : 'wrong'; p.actual = j.actual; e.skx.settled++;
     if (j.correct) { p.tp = cfg.points[p.type] || 0; e.skx.tp += p.tp; e.skx.seasonTp += p.tp; e.skx.weekTp += p.tp; e.skx.correct++; e.skx.streak++; e.skx.best = Math.max(e.skx.best, e.skx.streak); } else e.skx.streak = 0;
   }
 }
-export function skxVoidMatch(s: Save, matchId: string) { const e = ensureEco(s); for (const p of e.skx.preds) if (p.match === matchId && p.status === 'pending') p.status = 'void'; e.skx.used = Math.max(0, e.skx.used - 0); }
+// ---- SkorX sanal bahis cüzdanı: kulüp parasından tamamen ayrıdır, hiçbir yöne dönüşmez ----
+export const BET = { start: 1000, min: 10, maxStake: 500, maxLegs: 6, topUpBelow: 100, topUp: 500 };
+export function betOdds(hp: number, ap: number): Record<'1' | 'X' | '2', number> {
+  const d = hp - ap + 2, pD = 0.27 - Math.min(0.1, Math.abs(d) * 0.006), pH = (1 - pD) / (1 + Math.exp(-d / 6)), pA = 1 - pD - pH;
+  const o = (p: number) => Math.max(1.1, Math.min(15, Math.round((0.92 / p) * 100) / 100)); return { '1': o(pH), X: o(pD), '2': o(pA) };
+}
+export function wallet(s: Save, serverNow?: number) {
+  const k = ensureEco(s).skx, d = skxDay(s, serverNow); if (k.wallet == null) { k.wallet = BET.start; k.coupons = []; }
+  if (k.walletDay !== d) { k.walletDay = d; if (k.wallet < BET.topUpBelow) k.wallet = BET.topUp; } // günde bir kez, yalnızca bakiye bitmişse
+  return k.wallet;
+}
+export function placeCoupon(s: Save, picks: { match: string; pick: '1' | 'X' | '2' }[], stake: number): { ok: boolean; err?: string } {
+  const k = ensureEco(s).skx; wallet(s); stake = Math.floor(stake);
+  if (!clubCfg().skorx.enabled) return { ok: false, err: 'skx.off' };
+  if (!picks.length || picks.length > BET.maxLegs || new Set(picks.map((p) => p.match)).size !== picks.length) return { ok: false, err: 'bet.legs' };
+  if (!(stake >= BET.min && stake <= BET.maxStake)) return { ok: false, err: 'bet.stake' }; if (stake > k.wallet!) return { ok: false, err: 'bet.noFunds' };
+  const legs: CouponLeg[] = []; for (const p of picks) { const m = skxMatches(s).find((x) => x.id === p.match); if (!m || !['1', 'X', '2'].includes(p.pick)) return { ok: false, err: 'skx.closed' }; legs.push({ match: m.id, home: m.hn, away: m.an, pick: p.pick, odds: betOdds(m.hp, m.ap)[p.pick], status: 'pending' }); }
+  k.wallet! -= stake; k.coupons!.unshift({ id: k.nextId++, at: Date.now(), stake, legs, status: 'pending', payout: 0, season: s.season }); if (k.coupons!.length > 100) k.coupons!.length = 100; return { ok: true };
+}
+export const couponOdds = (c: { legs: { odds: number; status: string }[] }) => Math.round(c.legs.reduce((a, l) => a * (l.status === 'void' ? 1 : l.odds), 1) * 100) / 100;
+function settleCoupons(s: Save, matchId: string, sum: MatchSummary | null) {
+  const k = ensureEco(s).skx; for (const c of k.coupons || []) {
+    if (c.status !== 'pending') continue;
+    for (const l of c.legs) if (l.match === matchId && l.status === 'pending') l.status = sum ? (judge('result', l.pick, sum).correct ? 'won' : 'lost') : 'void';
+    if (c.legs.some((l) => l.status === 'lost')) c.status = 'lost';
+    else if (c.legs.every((l) => l.status !== 'pending')) { if (c.legs.every((l) => l.status === 'void')) { c.status = 'void'; c.payout = c.stake; } else { c.status = 'won'; c.payout = Math.floor(c.stake * couponOdds(c)); } k.wallet = (k.wallet || 0) + c.payout; }
+  }
+}
+export function skxVoidMatch(s: Save, matchId: string) { settleCoupons(s, matchId, null); const e = ensureEco(s); for (const p of e.skx.preds) if (p.match === matchId && p.status === 'pending') p.status = 'void'; e.skx.used = Math.max(0, e.skx.used - 0); }
 export function skxBuy(s: Save, id: string, cost: number): { ok: boolean; err?: string } {
   const e = ensureEco(s); if (e.skx.owned.includes(id)) return { ok: false, err: 'skx.owned' }; if (e.skx.tp < cost) return { ok: false, err: 'skx.noTp' };
   e.skx.tp -= cost; e.skx.owned.push(id); return { ok: true }; // TP yalnızca görsel ödül içindir; kulüp parası/güç etkilemez

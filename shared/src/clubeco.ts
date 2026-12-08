@@ -79,7 +79,10 @@ export interface LedgerEntry { id: number; season: number; round: number; cat: s
 export interface NewsItem { id: number; season: number; round: number; tone: 'pos' | 'neg' | 'neu'; icon: string; key: string; p?: Record<string, string | number> }
 export interface SkxState {
   tp: number; seasonTp: number; day: string; used: number; preds: SkxPred[]; best: number; streak: number; settled: number; correct: number; owned: string[]; equipped: Record<string, string>; weekTp: number; weekKey: number; nextId: number;
+  wallet?: number; walletDay?: string; coupons?: Coupon[];
 }
+export interface CouponLeg { match: string; home: string; away: string; pick: '1' | 'X' | '2'; odds: number; status: 'pending' | 'won' | 'lost' | 'void' }
+export interface Coupon { id: number; at: number; stake: number; legs: CouponLeg[]; status: 'pending' | 'won' | 'lost' | 'void'; payout: number; season: number }
 export interface SkxPred { id: number; match: string; type: string; pick: string; label: string; at: number; status: 'pending' | 'correct' | 'wrong' | 'void'; tp: number; actual?: string; home: string; away: string; round: number; season: number; bot: boolean }
 
 export interface Eco {

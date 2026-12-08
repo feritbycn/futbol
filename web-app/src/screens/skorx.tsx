@@ -9,7 +9,7 @@ import { Icon, Tag, Bar, Emblem, PlayerCard, Modal } from '../ui/common';
 import { SkorxLogo } from '../ui/brand';
 import { Page } from './main';
 
-const TABS = ['home', 'today', 'upcoming', 'live', 'leagues', 'mine', 'history', 'rank', 'stats', 'store', 'how'] as const;
+const TABS = ['home', 'today', 'upcoming', 'live', 'bet', 'leagues', 'mine', 'history', 'rank', 'stats', 'store', 'how'] as const;
 type Tab = typeof TABS[number];
 const pickLabel = (type: string, pick: string) => type === 'score' || type === 'scorer' || type === 'motm' ? pick : t(`pick.${type}.${pick}`);
 
@@ -38,9 +38,10 @@ export function SkorX() {
       <div className="skx-hero"><SkorxLogo height={34} /><small className="mut">{t('skx.tagline')}</small></div>
       {statsBox}
       <div className="seg scroll" style={{ marginBottom: 8 }}>{TABS.map((x) => <button key={x} className={tab === x ? 'on' : ''} onClick={() => setTab(x)}>{t(`skx.tab.${x}`)}</button>)}</div>
-      {['home', 'today', 'upcoming', 'live', 'leagues'].includes(tab) && <div className="seg" style={{ marginBottom: 8 }}>{(['all', 'M', 'F'] as const).map((g) => <button key={g} className={gen === g ? 'on' : ''} onClick={() => setGen(g)}>{t(`skx.g.${g}`)}</button>)}</div>}
+      {['home', 'today', 'upcoming', 'live', 'bet', 'leagues'].includes(tab) && <div className="seg" style={{ marginBottom: 8 }}>{(['all', 'M', 'F'] as const).map((g) => <button key={g} className={gen === g ? 'on' : ''} onClick={() => setGen(g)}>{t(`skx.g.${g}`)}</button>)}</div>}
       {tab === 'home' && <><p className="sm mut">{t('skx.homeNote', { n: matches.length })}</p>{matches.slice(0, 3).map(card)}{matches.length === 0 && <div className="card center mut">{t('skx.noMatches')}</div>}</>}
       {(tab === 'today' || tab === 'upcoming' || tab === 'leagues') && <>{list.map(card)}{list.length === 0 && <div className="card center mut">{t('skx.noMatches')}</div>}</>}
+      {tab === 'bet' && <Betting matches={matches} />}
       {tab === 'live' && <div className="card center mut">{t('skx.liveNote')}</div>}
       {tab === 'mine' && <>{k.preds.filter((p) => p.status === 'pending').map((p) => <div key={p.id} className="pst pending"><div className="sp"><b className="sm">{p.home} - {p.away}</b><div className="sm mut">{t(`ptype.${p.type}`)}: <b>{p.label}</b></div></div><Tag>{t('skx.pending')}</Tag></div>)}{!k.preds.some((p) => p.status === 'pending') && <div className="card center mut">{t('skx.noPending')}</div>}</>}
       {tab === 'history' && <>{hist.map((p) => <div key={p.id} className={`pst ${p.status}`}><div className="sp"><b className="sm">{p.home} - {p.away}</b><div className="sm mut">{t(`ptype.${p.type}`)}: <b>{p.label}</b>{p.actual ? ` · ${t('skx.actual')}: ${p.actual}` : ''}</div></div><Tag c={p.status === 'correct' ? 'g' : p.status === 'wrong' ? 'r' : undefined}>{p.status === 'correct' ? `+${p.tp} TP` : t(`skx.st.${p.status}`)}</Tag></div>)}{!hist.length && <div className="card center mut">{t('skx.noHistory')}</div>}</>}
@@ -77,4 +78,31 @@ function Analysis({ m, onClose, left }: { m: C.SkxMatch; onClose: () => void; le
     {mine.length > 0 && <div style={{ marginTop: 8 }}>{mine.map((p) => <Tag key={p.id}>{t(`ptype.${p.type}`)}: {p.label}</Tag>)}</div>}
     <p className="sm mut">{t('skx.noMoney')}</p>
   </Modal>;
+}
+
+function Betting({ matches }: { matches: C.SkxMatch[] }) {
+  const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify);
+  const [slip, setSlip] = useState<{ match: string; pick: '1' | 'X' | '2' }[]>([]); const [stake, setStake] = useState(50);
+  const k = C.ensureEco(s).skx, bal = k.wallet ?? C.BET.start;
+  const odds = (id: string, pk: '1' | 'X' | '2') => { const m = matches.find((x) => x.id === id)!; return C.betOdds(m.hp, m.ap)[pk]; };
+  const total = Math.round(slip.reduce((a, l) => a * odds(l.match, l.pick), 1) * 100) / 100;
+  const toggle = (id: string, pk: '1' | 'X' | '2') => setSlip((sl) => { const ex = sl.find((l) => l.match === id); const rest = sl.filter((l) => l.match !== id); if (ex && ex.pick === pk) return rest; return rest.length >= C.BET.maxLegs ? sl : [...rest, { match: id, pick: pk }]; });
+  const place = () => { const r = mut((x: G.Save) => C.placeCoupon(x, slip, stake)); if (r.ok) { setSlip([]); notify(t('bet.placed')); } else notify(t(r.err || 'common.error')); };
+  const cps = k.coupons || [];
+  return <>
+    <div className="card"><div className="row2"><Icon name="coin" size={18} /><b className="sp">{t('bet.wallet')}</b><b className="gold">{bal.toLocaleString()} {t('bet.unit')}</b></div><small className="mut">{t('bet.walletNote')}</small></div>
+    {matches.map((m) => { const o = C.betOdds(m.hp, m.ap), cur = slip.find((l) => l.match === m.id); return <div key={m.id} className="skx-mc"><div className="row2 sm"><b className="sp">{m.hn} - {m.an}</b><small className="mut">{t('tix.week', { n: m.round })}</small></div>
+      <div className="grid3" style={{ marginTop: 6 }}>{(['1', 'X', '2'] as const).map((pk) => <button key={pk} className="pick" style={cur?.pick === pk ? { background: 'linear-gradient(180deg,#ffe27a,#d9a21a)', color: '#2a1a00' } : undefined} onClick={() => toggle(m.id, pk)}><small>{pk}</small><br />{o[pk].toFixed(2)}</button>)}</div></div>; })}
+    {matches.length === 0 && <div className="card center mut">{t('skx.noMatches')}</div>}
+    {slip.length > 0 && <div className="card"><h3>{t('bet.slip')} ({slip.length})</h3>
+      {slip.map((l) => { const m = matches.find((x) => x.id === l.match)!; return <div key={l.match} className="row sm plist"><span className="sp">{m.hn} - {m.an} <b>({l.pick})</b></span><b>{odds(l.match, l.pick).toFixed(2)}</b></div>; })}
+      <div className="row sm plist"><span className="sp">{t('bet.totalOdds')}</span><b className="gold">{total.toFixed(2)}</b></div>
+      <div className="row2" style={{ margin: '8px 0' }}><span className="sp sm">{t('bet.stake')}</span><span className="step"><button onClick={() => setStake(Math.max(C.BET.min, stake - 10))}>−</button><b>{stake}</b><button onClick={() => setStake(Math.min(C.BET.maxStake, stake + 10))}>+</button></span></div>
+      <div className="row sm plist"><span className="sp">{t('bet.potential')}</span><b style={{ color: 'var(--green)' }}>{Math.floor(stake * total).toLocaleString()}</b></div>
+      <div className="grid2"><button className="btn sec" onClick={() => setSlip([])}>{t('bet.clear')}</button><button className="btn" disabled={stake > bal} onClick={place}>{t('bet.place')}</button></div></div>}
+    <div className="card"><h3>{t('bet.mine')}</h3>{cps.length === 0 && <p className="sm mut">-</p>}
+      {cps.slice(0, 20).map((c) => <div key={c.id} className={`pst ${c.status === 'won' ? 'correct' : c.status === 'lost' ? 'wrong' : 'pending'}`}><div className="sp">{c.legs.map((l) => <div key={l.match} className="sm">{l.home}-{l.away} · <b>{l.pick}</b> @{l.odds.toFixed(2)} {l.status === 'won' ? '✓' : l.status === 'lost' ? '✗' : l.status === 'void' ? '–' : ''}</div>)}<small className="mut">{t('bet.stake')} {c.stake} · {t('bet.totalOdds')} {C.couponOdds(c).toFixed(2)}</small></div>
+        <Tag c={c.status === 'won' ? 'g' : c.status === 'lost' ? 'r' : undefined}>{c.status === 'won' ? `+${c.payout}` : c.status === 'pending' ? t('skx.pending') : c.status === 'void' ? t('skx.st.void') : t('skx.st.wrong')}</Tag></div>)}</div>
+    <p className="sm mut">{t('bet.note')}</p>
+  </>;
 }
