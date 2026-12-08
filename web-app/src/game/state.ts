@@ -5,7 +5,9 @@ import {
   LoanTerm, LOAN_MATCHES, STADIUM_STAGES, stadiumUpgradeCost, attendance, getFormation, autoLineup, autoBench, teamStrength, TRAININGS, TrainingId,
   getTraining, applyTraining, canStarUp, ovrAt, isAvailable, FORMATIONS, clamp, refreshOvr, emptyStats, COUNTRIES, SkillId, SKILL_FOR_GK, SKILL_FOR_FIELD,
 } from '@fi/shared';
-import { buildSetup, MatchConfig, MatchResult, simulateMatch, TeamSetup, SetPieceTakers } from '@fi/match-engine';
+import type { Eco } from '@fi/shared';
+import * as C from './club';
+import { buildSetup, MatchConfig, MatchResult, simulateMatch, TeamSetup, SetPieceTakers, summarize } from '@fi/match-engine';
 
 export const SAVE_KEY = 'fi-save-v1';
 export interface ClubInfo {
@@ -16,7 +18,7 @@ export interface HistoryItem { season: number; round: number; opp: string; home:
 export interface Offer { id: string; playerId: string; club: string; price: number }
 export interface Kit { c1: string; c2: string; pattern: number }
 export interface Settings {
-  sound: boolean; vibration: boolean; reduceMotion: boolean; quality: 'high' | 'medium' | 'low'; colorblind: boolean; serverUrl: string; theme: 'dark' | 'light';
+  crowd?: boolean; sound: boolean; vibration: boolean; reduceMotion: boolean; quality: 'high' | 'medium' | 'low'; colorblind: boolean; serverUrl: string; theme: 'dark' | 'light';
 }
 export interface Save {
   v: 1; lang: string; username: string; guest: boolean; email?: string; createdAt: number;
@@ -33,7 +35,7 @@ export interface Save {
   stats: { played: number; won: number; drawn: number; lost: number; gf: number; ga: number; cleanSheets: number; trained: number; bought: number };
   claimed: string[]; adsToday: number; adsDay: number; exemptionCards: number;
   mode: 'auto' | 'manual' | 'mixed'; watch: 'fast' | 'summary' | 'normal' | 'detailed';
-  settings: Settings; tutorialDone: boolean; watchlist?: string[]; offers?: Offer[]; setPieces?: Partial<SetPieceTakers>; kits?: { home: Kit; away: Kit; third: Kit }; pending?: { opp: string; home: boolean } | null;
+  settings: Settings; tutorialDone: boolean; watchlist?: string[]; offers?: Offer[]; setPieces?: Partial<SetPieceTakers>; kits?: { home: Kit; away: Kit; third: Kit }; pending?: { opp: string; home: boolean } | null; eco?: Eco;
 }
 
 let _world: World | null = null;
@@ -114,6 +116,7 @@ export function newSave(o: NewGameOpts): Save {
   };
   base.market = genMarket(base, 1);
   startSeason(base);
+  C.ensureEco(base); C.ensureSales(base);
   return base;
 }
 
@@ -164,7 +167,7 @@ export function botSetup(s: Save, id: string): TeamSetup {
 export function matchConfig(s: Save, f: Fixture, my?: Partial<{ mode: Save['mode'] }>): MatchConfig {
   const home = f.home === MY_ID ? mySetup(s, my) : botSetup(s, f.home);
   const away = f.away === MY_ID ? mySetup(s, my) : botSetup(s, f.away);
-  return { id: f.id, seed: `${s.username}:${s.season}:${f.id}`, home, away };
+  return { id: f.id, seed: `${s.username}:${s.season}:${f.id}`, home, away, rules: C.homeRules(s, f) };
 }
 export const setupPower = (t: TeamSetup) => {
   const f = getFormation(t.formationId);
@@ -212,24 +215,13 @@ export function finishMyMatch(s: Save, f: Fixture, res: MatchResult) {
   }
   // temporary boosts decay
   for (const k of Object.keys(s.boosts) as (keyof Save['boosts'])[]) if (s.boosts[k] > 0) s.boosts[k]--;
-  // Ekonomi
-  const lg = leagueOf(s.leagueId);
-  let money = 0;
+  // Ekonomi (taraftar, bilet, işletme, mağaza, sponsor, giderler: club.ts)
   const oppId = myHome ? f.away : f.home;
-  if (myHome) {
-    const opp = botSetup(s, oppId), my = mySetup(s);
-    const att = attendance(STADIUM_STAGES[s.stadiumStage], s.fans, setupPower(opp).effective, setupPower(my).effective, s.ticketPrice, 20, 50 + (s.stats.won - s.stats.lost) * 2, createRng(`att:${f.id}`).next);
-    s.lastAttendance = att; money += att * s.ticketPrice;
-  }
-  const wages = s.players.reduce((a, p) => a + p.contract.salary, 0);
-  const staffCost = Object.values(s.staff).reduce((a, b) => a + b * 150, 0);
-  const upkeep = (s.stadiumStage + 1) * 120;
-  money += lg.tvIncome + Math.round(lg.sponsorPotential * 18 * (1 + s.fans / 5000)) - wages - staffCost - upkeep;
-  s.money += money;
+  const eco = C.settleRound(s, f, { gf, ga, won, drew });
+  const money = eco.net;
   if (s.money < 0) s.money = Math.max(s.money, -50_000); // Çevrimdışı koruma: borç sınırlı, kulüp asla silinmez
   // Takım durumu
   s.morale = clamp(s.morale + (won ? 3 : drew ? 0 : -3), 15, 100);
-  s.fans = Math.max(100, Math.round(s.fans * (won ? 1.006 : drew ? 1 : 0.996)));
   s.stats.played++; s.stats.gf += gf; s.stats.ga += ga; if (won) s.stats.won++; else if (drew) s.stats.drawn++; else s.stats.lost++; if (ga === 0) s.stats.cleanSheets++;
   const xp = DEFAULT_ECONOMY.xpMatch + (won ? DEFAULT_ECONOMY.xpWin : drew ? DEFAULT_ECONOMY.xpDraw : 0);
   addXp(s, xp);
@@ -240,6 +232,7 @@ export function finishMyMatch(s: Save, f: Fixture, res: MatchResult) {
     const r = simulateMatch(matchConfig(s, o));
     o.played = true; o.hg = r.score[0]; o.ag = r.score[1];
     applyResult(s.table, o.home, o.away, o.hg, o.ag, { home: r.stats.home.yellow, away: r.stats.away.yellow });
+    C.skxSettle(s, o.id, summarize(r));
   }
   s.round++;
   // loans tick
@@ -257,11 +250,12 @@ export function endSeason(s: Save): SeasonSummary {
   const promoted = lg.tier > 1 && rank <= lg.upSpots;
   const relegated = lg.downSpots > 0 && rank > lg.teams - lg.downSpots;
   const prize = Math.round(lg.prizeFirst * Math.max(0.05, 1 - (rank - 1) / lg.teams));
-  s.money += prize; if (champion) { s.titles++; s.trophies++; addXp(s, 120); } addXp(s, 40);
+  C.book(s, { cat: 'prizes', amt: prize, key: `prize:${s.season}` }); if (champion) { s.titles++; s.trophies++; addXp(s, 120); } addXp(s, 40);
   let newLeagueId = s.leagueId;
   if (promoted) newLeagueId = `${lg.gender}-${lg.country}-${lg.tier - 1}`;
   else if (relegated) newLeagueId = `${lg.gender}-${lg.country}-${lg.tier + 1}`;
   if (!world().leagues.some((l) => l.id === newLeagueId)) newLeagueId = s.leagueId;
+  C.onSeasonEnd(s, { rank, champion, promoted, relegated });
   return { rank, champion, promoted, relegated, prize, newLeagueId };
 }
 export function startNextSeason(s: Save, sum: SeasonSummary) {
@@ -272,6 +266,7 @@ export function startNextSeason(s: Save, sum: SeasonSummary) {
     refreshOvr(p); p.marketValue = marketValue(p.ovr, p.age, p.potential, p.contract.seasonsLeft, p.form); p.fitness = 100; }
   s.market = genMarket(s, ++s.marketSeed);
   startSeason(s);
+  C.onSeasonStart(s);
 }
 
 export function repairLineup(s: Save) {
@@ -297,7 +292,7 @@ export function trainPlayer(s: Save, playerId: string, tid: TrainingId): { ok: b
   if (s.money < t.cost) return { ok: false, err: 'common.insufficient' };
   const q = 2 + (s.staff.fitness || 0) * 0.08 + (s.facilities.training || 0) * 0.1;
   const rng = createRng(`tr:${s.stats.trained}:${p.id}:${s.round}`);
-  s.money -= t.cost; s.stats.trained++;
+  C.book(s, { cat: 'training', amt: -t.cost }); s.stats.trained++;
   if (t.team) { s.chemistry = clamp(s.chemistry + (t.chemistry || 0), 0, 100); s.tactical = clamp(s.tactical + (t.tactical || 0), 0, 100); for (const x of s.players) x.fitness = clamp(x.fitness - t.fitnessCost / 2, 0, 100); addXp(s, 6); return { ok: true, gained: [] }; }
   const r = applyTraining(p, t, q, () => rng.next());
   if (r.injured) p.injury = { type: 'muscle', matchesLeft: 2 };
@@ -321,6 +316,7 @@ export function buy(s: Save, id: string): { ok: boolean; err?: string } {
   if (s.money < price) return { ok: false, err: 'transfer.noMoney' };
   if (s.players.length >= 40) return { ok: false, err: 'transfer.squadFull' };
   s.money -= price; s.market = s.market.filter((x) => x.id !== id);
+  C.onBuyPlayer(s, p, price);
   s.players.push({ ...p, fitness: 100, contract: { ...p.contract, salary: weeklySalary(p.marketValue) } });
   s.purchases[p.id] = { cost: price, value: p.marketValue }; s.stats.bought++; s.chemistry = clamp(s.chemistry - 1, 0, 100);
   addXp(s, 5); repairLineup(s); return { ok: true };
@@ -336,31 +332,33 @@ export function sell(s: Save, id: string): { ok: boolean; err?: string; net?: nu
   if (s.players.length <= 16) return { ok: false, err: 'transfer.squadFull' };
   const price = salePrice(s, p), tax = transferTax(price);
   s.money += price - tax; s.players = s.players.filter((x) => x.id !== id); delete s.purchases[id]; repairLineup(s);
+  C.onSellPlayer(s, p, price - tax);
   return { ok: true, net: price - tax };
 }
 export function loanIn(s: Save, id: string, term: LoanTerm): { ok: boolean; err?: string } {
   const p = s.market.find((x) => x.id === id); if (!p) return { ok: false, err: 'common.error' };
   const fee = loanFee(p.marketValue, term); if (s.money < fee) return { ok: false, err: 'transfer.noMoney' };
-  s.money -= fee; s.market = s.market.filter((x) => x.id !== id);
+  s.money -= fee; C.note(s, { cat: 'loans', amt: -fee }); s.market = s.market.filter((x) => x.id !== id);
   const lp: any = { ...p, fitness: 100 }; lp._loanLeft = LOAN_MATCHES[String(term)]; s.players.push(lp); repairLineup(s); return { ok: true };
 }
 
+export const stadiumUpgradeCostOf = (s: Save) => stadiumUpgradeCost(s.stadiumStage);
 export function upgradeStadium(s: Save): { ok: boolean; err?: string } {
   if (s.stadiumStage >= STADIUM_STAGES.length - 1) return { ok: false, err: 'stadium.max' };
   const c = stadiumUpgradeCost(s.stadiumStage); if (s.money < c) return { ok: false, err: 'transfer.noMoney' };
-  s.money -= c; s.stadiumStage++; addXp(s, 15); return { ok: true };
+  C.book(s, { cat: 'upgrades', amt: -c, note: 'stadium' }); s.stadiumStage++; addXp(s, 15); C.onStadiumUp(s); return { ok: true };
 }
 export const STAFF_ROLES = ['assistant', 'attack', 'defense', 'keeper', 'fitness', 'youth', 'scout', 'doctor', 'physio', 'psych', 'analyst', 'director'] as const;
 export const FACILITIES = ['training', 'academy', 'medical', 'rehab', 'gym', 'housing', 'analysis', 'scout', 'shop', 'hq', 'press', 'fan'] as const;
 export const staffCost = (lvl: number) => 8000 * Math.pow(2.2, lvl);
 export function hireStaff(s: Save, role: string) {
-  const l = s.staff[role] || 0; if (l >= 5) return false; const c = staffCost(l); if (s.money < c) return false; s.money -= c; s.staff[role] = l + 1; return true;
+  const l = s.staff[role] || 0; if (l >= 5) return false; const c = staffCost(l); if (s.money < c) return false; C.book(s, { cat: 'staff', amt: -c, note: role }); s.staff[role] = l + 1; return true;
 }
 export function upgradeFacility(s: Save, f: string) {
-  const l = s.facilities[f] || 0; if (l >= 10) return false; const c = Math.round(20000 * Math.pow(1.9, l)); if (s.money < c) return false; s.money -= c; s.facilities[f] = l + 1; return true;
+  const l = s.facilities[f] || 0; if (l >= 10) return false; const c = Math.round(20000 * Math.pow(1.9, l)); if (s.money < c) return false; C.book(s, { cat: 'upgrades', amt: -c, note: f }); s.facilities[f] = l + 1; return true;
 }
 
-export function load(): Save | null { try { const r = localStorage.getItem(SAVE_KEY); return r ? (JSON.parse(r) as Save) : null; } catch { return null; } }
+export function load(): Save | null { try { const r = localStorage.getItem(SAVE_KEY); if (!r) return null; const sv = JSON.parse(r) as Save; try { C.ensureEco(sv); C.ensureSales(sv); } catch { /* göç başarısızsa eski kayıt aynen açılır */ } return sv; } catch { return null; } }
 export function persist(s: Save) { try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch { /* kota */ } }
 export function wipe() { try { localStorage.removeItem(SAVE_KEY); } catch { /* */ } }
 export { COUNTRIES };
@@ -383,7 +381,7 @@ export function acceptOffer(s: Save, id: string): { ok: boolean; err?: string; n
   const o = (s.offers || []).find((x) => x.id === id); if (!o) return { ok: false, err: 'common.error' };
   const p = s.players.find((x) => x.id === o.playerId); if (!p) { s.offers = (s.offers || []).filter((x) => x.id !== id); return { ok: false, err: 'common.error' }; }
   if (s.players.length <= 16) return { ok: false, err: 'transfer.squadFull' };
-  const tax = transferTax(o.price); s.money += o.price - tax; s.players = s.players.filter((x) => x.id !== p.id); delete s.purchases[p.id]; s.offers = (s.offers || []).filter((x) => x.playerId !== p.id); repairLineup(s);
+  const tax = transferTax(o.price); s.money += o.price - tax; C.onSellPlayer(s, p, o.price - tax); s.players = s.players.filter((x) => x.id !== p.id); delete s.purchases[p.id]; s.offers = (s.offers || []).filter((x) => x.playerId !== p.id); repairLineup(s);
   return { ok: true, net: o.price - tax };
 }
 export const declineOffer = (s: Save, id: string) => { s.offers = (s.offers || []).filter((x) => x.id !== id); };
@@ -409,6 +407,7 @@ export function notifications(s: Save): Notif[] {
   const dev = s.players.filter((p) => canStarUp(p).ok).length; if (dev) out.push({ icon: 'star', key: 'notif.starReady', p: { n: dev }, go: 'development' });
   const f = myFixture(s); if (f) out.push({ icon: 'ball', key: 'notif.match', go: 'matches' });
   if (seasonOver(s)) out.push({ icon: 'trophy', key: 'notif.seasonEnd', go: 'seasonEnd' });
+  const off = C.ensureEco(s).notifOff || {}; for (const n of C.clubNotifs(s)) if (!off[n.type]) out.push({ icon: n.icon, key: n.key, p: n.p, go: n.go });
   return out;
 }
 
@@ -428,7 +427,7 @@ export function extendContract(s: Save, id: string): { ok: boolean; err?: string
   const p = s.players.find((x) => x.id === id); if (!p) return { ok: false, err: 'common.error' };
   if (p.contract.seasonsLeft >= 5) return { ok: false, err: 'detail.contractMax' };
   const cost = p.contract.salary * 10; if (s.money < cost) return { ok: false, err: 'transfer.noMoney' };
-  s.money -= cost; p.contract.seasonsLeft++; return { ok: true };
+  C.book(s, { cat: 'other', amt: -cost, note: 'extend' }); p.contract.seasonsLeft++; C.onExtend(s, p); return { ok: true };
 }
 /** Kadroya ekle: oyuncuyu, kendi mevkisine en uygun yuvadaki en zayıf oyuncunun yerine ilk 11'e koyar. */
 export function addToXI(s: Save, id: string): boolean {

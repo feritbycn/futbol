@@ -217,7 +217,8 @@ T = {
 GOAL = {'de':'TOR! {player} trifft für {team}!','fr':'BUT ! {player} marque pour {team} !','es':'¡GOL! ¡{player} marca para {team}!','pt':'GOL! {player} marca para o {team}!','it':'GOL! {player} segna per {team}!','ar':'هدف! {player} يسجل لصالح {team}!','ru':'ГОЛ! {player} забивает за {team}!','nl':'GOAL! {player} scoort voor {team}!','pl':'GOL! {player} trafia dla {team}!','ja':'ゴール！{team}の{player}が決めた！','ko':'골! {team}의 {player} 득점!','zh':'进球！{team}的{player}破门！','id':'GOL! {player} mencetak gol untuk {team}!','hi':'गोल! {player} ने {team} के लिए गोल किया!'}
 FULL = {'de':'Abpfiff! Endstand: {score}','fr':'Coup de sifflet final ! Score : {score}','es':'¡Final del partido! Resultado: {score}','pt':'Fim de jogo! Placar: {score}','it':'Fischio finale! Risultato: {score}','ar':'صافرة النهاية! النتيجة: {score}','ru':'Финальный свисток! Счёт: {score}','nl':'Eindsignaal! Eindstand: {score}','pl':'Koniec meczu! Wynik: {score}','ja':'試合終了！スコア：{score}','ko':'경기 종료! 최종 스코어: {score}','zh':'终场哨响！比分：{score}','id':'Peluit akhir! Skor: {score}','hi':'फुल-टाइम! अंतिम स्कोर: {score}'}
 import sys; sys.path.insert(0, os.path.dirname(__file__)); from extra_loc import EN_X, TR_X
-EN.update(EN_X); TR.update(TR_X)
+from extra_loc2 import EN_X2, TR_X2
+EN.update(EN_X); TR.update(TR_X); EN.update(EN_X2); TR.update(TR_X2)
 write = lambda code, d: open(os.path.join(OUT, code + '.json'), 'w', encoding='utf-8').write(json.dumps(d, ensure_ascii=False, indent=1))
 write('en', EN); write('tr', TR)
 for code, vals in T.items():

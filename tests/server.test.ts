@@ -34,3 +34,29 @@ describe('sunucu', () => {
     expect(got.ticks).toBeGreaterThanOrEqual(5); s.close();
   }, 30000);
 });
+
+describe('SkorX sunucu', () => {
+  const NOW = Date.parse('2026-12-09T11:00:00Z');
+  it('tahmin doğrulaması sunucuda: hak sınırı, tekrar, başlamış maç, geçersiz seçim, TP kazanımı', async () => {
+    let now = NOW; const { server: srv } = createApp(new MemoryStore(), { jwtSecret: 't', adminToken: 'adm', now: () => now });
+    await new Promise<void>((r) => srv.listen(0, r)); const b = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`;
+    const j = (p: string, body?: any, h: any = {}, m = body ? 'POST' : 'GET') => fetch(b + p, { method: m, headers: { 'content-type': 'application/json', ...h }, body: body ? JSON.stringify(body) : undefined });
+    const token = (await (await j('/api/register', { username: 'Skx1', password: 'secret1' })).json()).token, H = { authorization: `Bearer ${token}` };
+    const ms = (await (await j('/api/skorx/matches', undefined, H)).json()).matches as any[]; const up = ms.find((m) => m.status === 'upcoming')!; expect(up).toBeTruthy(); expect(up.bot).toBe(true);
+    expect((await j('/api/skorx/predict', { matchId: up.id, type: 'result', pick: '9' }, H)).status).toBe(400);
+    expect((await j('/api/skorx/predict', { matchId: up.id, type: 'result', pick: '1' }, H)).status).toBe(200);
+    expect((await j('/api/skorx/predict', { matchId: up.id, type: 'result', pick: '2' }, H)).status).toBe(409);
+    const live = ms.find((m) => m.kick <= NOW); if (live) expect((await j('/api/skorx/predict', { matchId: live.id, type: 'result', pick: '1' }, H)).status).toBe(409);
+    now = up.kick + 5 * 60_000; const me = await (await j('/api/skorx/me', undefined, H)).json(); expect(me.settled).toBe(1); expect(me.tp === 0 || me.tp === 10).toBe(true);
+    const again = await (await j('/api/skorx/me', undefined, H)).json(); expect(again.tp).toBe(me.tp); // ödül bir kez
+    expect((await j('/api/skorx/predict', { matchId: up.id, type: 'btts', pick: 'yes' }, H)).status).toBe(409); // başlamış maç
+    srv.close();
+  });
+  it('yönetim ayarı yalnızca admin ile değişir ve kayda geçer', async () => {
+    const A = { 'x-admin-token': 'adm' };
+    expect((await fetch(base + '/admin/club-config', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: '{}' })).status).toBe(403);
+    expect((await fetch(base + '/admin/club-config', { method: 'PUT', headers: { 'content-type': 'application/json', ...A }, body: JSON.stringify({ skorx: { daily: 7 } }) })).status).toBe(200);
+    expect((await (await fetch(base + '/api/club-config')).json()).skorx.daily).toBe(7);
+    expect((await (await fetch(base + '/admin/config-log', { headers: A })).json()).length).toBeGreaterThan(0);
+  });
+});

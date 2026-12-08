@@ -5,6 +5,9 @@ import { useStore } from '../game/store';
 import * as G from '../game/state';
 import { Bar, Emblem, Tag, Nav, PlayerCard, asset, Icon, Stars } from '../ui/common';
 import { Page, PlayerDetail } from './main';
+import * as C from '../game/club';
+import { SkorxLogo } from '../ui/brand';
+import { TicketsPanel, BizPanel } from './club';
 
 const useSave = () => useStore((s) => s.save as G.Save);
 
@@ -12,22 +15,24 @@ const I_COIN = <Icon name="coin" size={18} />, I_AD = <Icon name="ads" size={16}
 export function More() {
   const go = useStore((x) => x.go);
   const items: [string, string, string][] = [['stadium', 'stadium', 'more.stadium'], ['training', 'dumbbell', 'more.training'], ['finance', 'coin', 'more.finance'], ['staff', 'staff', 'more.staff'], ['facilities', 'building', 'more.facilities'], ['store', 'store', 'more.store'], ['career', 'trend', 'more.career'],
+    ['fans', 'crowd', 'menu.fans'], ['tickets', 'ticket', 'menu.tickets'], ['bizs', 'store', 'menu.bizs'], ['shop', 'shirt', 'menu.shop'], ['sponsors', 'handshake', 'menu.sponsors'], ['reputation', 'badge', 'menu.rep'], ['news', 'news', 'menu.news'],
     ['achievements', 'medal', 'more.achievements'], ['league', 'table', 'more.table'], ['social', 'chat', 'nav.social'], ['online', 'globe', 'more.online'], ['press', 'press', 'more.press'], ['profile', 'profile', 'profile.title'], ['settings', 'gear', 'more.settings']];
-  return <Page title={t('nav.more')} nav><div className="grid3">{items.map(([id, ic, k]) => <button key={id} className="card center" style={{ margin: 0, padding: 14 }} onClick={() => go(id)}><Icon name={ic} size={32} style={{ color: '#ffcb2f' }} /><div className="sm">{t(k)}</div></button>)}</div></Page>;
+  return <Page title={t('nav.more')} nav><button className="skx-hero" style={{ width: '100%', marginBottom: 10, cursor: 'pointer' }} onClick={() => go('skorx')}><SkorxLogo height={30} /><small className="mut">{t('skx.tagline')}</small></button><div className="grid3">{items.map(([id, ic, k]) => <button key={id} className="card center" style={{ margin: 0, padding: 14 }} onClick={() => go(id)}><Icon name={ic} size={32} style={{ color: '#ffcb2f' }} /><div className="sm">{t(k)}</div></button>)}</div></Page>;
 }
 
 export function Stadium() {
   const s = useSave(), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify);
   const cap = STADIUM_STAGES[s.stadiumStage], max = s.stadiumStage >= STADIUM_STAGES.length - 1, n = Math.min(9, s.stadiumStage + 1);
-  const cost = stadiumUpgradeCost(s.stadiumStage);
+  const cost = stadiumUpgradeCost(s.stadiumStage); const [tab, setTab] = useState<'tickets' | 'bizs'>('tickets');
   return (
     <Page title={t('stadium.title')} back>
       <div className="card"><img src={asset(`stadium-assets/stadium_${n}_${cap}.webp`)} style={{ width: '100%', borderRadius: 12 }} alt="" />
         <div className="row" style={{ marginTop: 8 }}><b>{s.club.stadiumName}</b><span className="sp" /><Tag>{t('stadium.stage')} {s.stadiumStage + 1}/{STADIUM_STAGES.length}</Tag></div>
         <div className="grid2 sm" style={{ margin: '8px 0' }}><div>{t('stadium.capacity')}<br /><b className="gold">{cap.toLocaleString()}</b></div><div>{t('stadium.attendance')}<br /><b>{s.lastAttendance.toLocaleString()}</b></div></div>
-        <label>{t('stadium.ticket')}: {s.ticketPrice}</label><input type="range" min={5} max={80} value={s.ticketPrice} onChange={(e) => mut((x: G.Save) => { x.ticketPrice = +e.target.value; })} />
         <button className="btn full" style={{ marginTop: 10 }} disabled={max || s.money < cost} onClick={() => { const r = mut((x: G.Save) => G.upgradeStadium(x)); notify(r.ok ? t('common.success') : t(r.err || 'common.error')); }}>{max ? t('stadium.max') : `${t('stadium.upgrade')} → ${STADIUM_STAGES[s.stadiumStage + 1].toLocaleString()} · ${fmt(cost)}`}</button>
         <p className="sm mut">{t('stadium.noGuarantee')}</p></div>
+      <div className="seg" style={{ margin: '8px 0' }}>{(['tickets', 'bizs'] as const).map((x) => <button key={x} className={tab === x ? 'on' : ''} onClick={() => setTab(x)}>{t(x === 'tickets' ? 'stadium.tabTickets' : 'stadium.tabBiz')}</button>)}</div>
+      {tab === 'tickets' ? <TicketsPanel /> : <BizPanel />}
     </Page>
   );
 }
@@ -135,7 +140,7 @@ export function Settings() {
     <div className="card"><label>{t('settings.language')}</label><select value={s.lang} onChange={(e) => { setLang(e.target.value); mut((x: G.Save) => { x.lang = e.target.value; }); }}>{LANGS.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}</select>
       <label>{t('settings.theme')}</label><div className="seg"><button className={s.settings.theme === 'dark' ? 'on' : ''} onClick={() => mut((x: G.Save) => { x.settings.theme = 'dark'; })}>{t('settings.dark')}</button><button className={s.settings.theme === 'light' ? 'on' : ''} onClick={() => mut((x: G.Save) => { x.settings.theme = 'light'; })}>{t('settings.light')}</button></div>
       <label>{t('settings.quality')}</label><div className="seg">{(['high', 'medium', 'low'] as const).map((q) => <button key={q} className={s.settings.quality === q ? 'on' : ''} onClick={() => mut((x: G.Save) => { x.settings.quality = q; })}>{t(`settings.${q}`)}</button>)}</div>
-      {tog('sound', 'settings.sound')}{tog('vibration', 'settings.vibration')}{tog('reduceMotion', 'settings.animations')}{tog('colorblind', 'settings.colorblind')}<p className="sm mut">{t('settings.fcmNote')}</p></div>
+      {tog('sound', 'settings.sound')}{tog('crowd', 'settings.crowd')}{tog('vibration', 'settings.vibration')}{tog('reduceMotion', 'settings.animations')}{tog('colorblind', 'settings.colorblind')}{C.NOTIF_TYPES.map((n) => <div key={n} className="row plist"><span className="sp sm">{t(`notifT.${n}`)}</span><button className={`btn sm ${C.ensureEco(s).notifOff[n] ? 'sec' : ''}`} onClick={() => mut((x: G.Save) => { const o = C.ensureEco(x).notifOff; o[n] = !o[n]; })}>{C.ensureEco(s).notifOff[n] ? 'OFF' : 'ON'}</button></div>)}<p className="sm mut">{t('settings.fcmNote')}</p></div>
     <div className="card"><h3>{t('settings.assets')}</h3><p className="sm mut">assets/LICENSES.md</p><p className="sm mut">{t('settings.version')}: 0.1.0 ({t('common.demo')})</p></div>
     <div className="card"><button className="btn sec full" onClick={() => { const b = new Blob([JSON.stringify(s)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'futbol-imparatorlugu-kayit.json'; a.click(); }}>{t('settings.export')}</button>
       <button className="btn danger full" style={{ marginTop: 8 }} onClick={() => { if (confirm(t('settings.resetConfirm'))) reset(); }}>{t('settings.reset')}</button></div></Page>;

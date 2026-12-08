@@ -42,7 +42,9 @@ function noise(c: AudioContext, dur: number) {
   const s = c.createBufferSource(); s.buffer = b; return s;
 }
 /** Tribün: filtrelenmiş gürültü, yükselip sönen "ooo/yaaa" sesi. */
+let crowdOn = true; export const setCrowdEnabled = (v: boolean) => { crowdOn = v; };
 function crowd(dur: number, vol = 0.35, peak = 0.25) {
+  if (!crowdOn) return;
   const c = ac(); if (!c || !master) return; const t0 = c.currentTime;
   const n = noise(c, dur), bp = c.createBiquadFilter(), g = c.createGain();
   bp.type = 'bandpass'; bp.frequency.setValueAtTime(500, t0); bp.frequency.linearRampToValueAtTime(900, t0 + dur * peak); bp.frequency.linearRampToValueAtTime(600, t0 + dur); bp.Q.value = 0.7;

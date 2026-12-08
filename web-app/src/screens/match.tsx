@@ -4,7 +4,8 @@ import { Tactics, getFormation } from '@fi/shared';
 import { t, tv, tCount, getLang } from '../i18n';
 import { useStore } from '../game/store';
 import * as G from '../game/state';
-import { playEvent, setSfxEnabled, unlockSfx } from '../ui/sfx';
+import * as C from '../game/club';
+import { setCrowdEnabled, playEvent, setSfxEnabled, unlockSfx } from '../ui/sfx';
 import { Bar, Emblem, HeatMap, Modal, Nav, Tag, TopBar, Icon } from '../ui/common';
 const EvIcon = ({ t }: { t: string }) => { const m: Record<string, string> = { goal: 'ball', yellow: 'warn', red: 'redcard', secondYellow: 'redcard', injury: 'injury', sub: 'swap' }; return m[t] ? <Icon name={m[t]} size={13} style={{ marginInlineEnd: 5, color: t === 'yellow' ? '#ffd24a' : t === 'goal' ? '#fff' : undefined }} /> : null; };
 import { Page, TacticsPanel } from './main';
@@ -23,7 +24,7 @@ export function PreMatch() {
         <div className="seg">{(['auto', 'mixed', 'manual'] as const).map((m) => <button key={m} className={s.mode === m ? 'on' : ''} onClick={() => mut((x: G.Save) => { x.mode = m; })}>{t(`match.${m}`)}</button>)}</div><p className="sm mut">{t(`match.${s.mode}Desc`)}</p>
         <h3>{t('match.watch.summary').split('(')[0] && t('league.speed') && t('match.speed')}</h3>
         <div className="seg" style={{ flexDirection: 'column' }}>{(['fast', 'summary', 'normal', 'detailed'] as const).map((m) => <button key={m} className={s.watch === m ? 'on' : ''} onClick={() => mut((x: G.Save) => { x.watch = m; })}>{t(`match.watch.${m}`)}</button>)}</div></div>
-      <button className="btn full" onClick={() => { unlockSfx(); go('live', { fixtureId: f.id }); }}><Icon name="ball" size={16} /> {t('match.start')}</button>
+      <button className="btn full" onClick={() => { unlockSfx(); mut((x: G.Save) => { const ff = x.fixtures.find((q) => q.id === f.id); if (ff) C.beginMatch(x, ff); }); go('live', { fixtureId: f.id }); }}><Icon name="ball" size={16} /> {t('match.start')}</button>
       <button className="btn sec full" style={{ marginTop: 8 }} onClick={() => go('team')}>{t('nav.team')}</button>
     </Page>
   );
@@ -44,6 +45,7 @@ export function Live() {
   const cfg = useMemo(() => G.matchConfig(save, fx), []);
   const engine = useMemo(() => new MatchEngine(cfg), []);
   const mySide: Side = fx.home === G.MY_ID ? 'home' : 'away';
+  const att = useMemo(() => C.attendanceInfo(save, fx), []);
   const cv = useRef<HTMLCanvasElement>(null);
   const [events, setEvents] = useState<MatchEvent[]>([]), [snap, setSnap] = useState(() => engine.snapshot()), [paused, setPaused] = useState(false), [panel, setPanel] = useState<string>(''), [speedMul, setSpeedMul] = useState(1);
   const prev = useRef<Frame>(engine.frame()), cur = useRef<Frame>(engine.frame()), acc = useRef(0), t0 = useRef(performance.now()), ended = useRef(false), pausedRef = useRef(false), lastTs = useRef(0);
@@ -55,7 +57,7 @@ export function Live() {
     mutate((x: G.Save) => { const f = x.fixtures.find((q) => q.id === fx.id)!; return G.finishMyMatch(x, f, res); });
     go('report', { result: res, cfg, mySide });
   };
-  const pushEvents = (evs: MatchEvent[]) => { if (evs.length) { setSfxEnabled(!!save.settings.sound); const order = ['fulltime', 'halftime', 'red', 'secondYellow', 'goal', 'penaltyScored', 'penaltyAwarded', 'yellow', 'injury', 'offside', 'foul', 'kickoff', 'penaltySaved', 'penaltyMissed', 'post', 'bigChance']; const top = order.find((k) => evs.some((e) => e.type === k)); if (top) playEvent(top); } if (evs.length) setEvents((e) => [...evs.filter((x) => commentary(x, home.name, away.name)), ...e].slice(0, 60)); };
+  const pushEvents = (evs: MatchEvent[]) => { if (evs.length) { setSfxEnabled(!!save.settings.sound); setCrowdEnabled(save.settings.crowd !== false); const order = ['fulltime', 'halftime', 'red', 'secondYellow', 'goal', 'penaltyScored', 'penaltyAwarded', 'yellow', 'injury', 'offside', 'foul', 'kickoff', 'penaltySaved', 'penaltyMissed', 'post', 'bigChance']; const top = order.find((k) => evs.some((e) => e.type === k)); if (top) playEvent(top); } if (evs.length) setEvents((e) => [...evs.filter((x) => commentary(x, home.name, away.name)), ...e].slice(0, 60)); };
   useEffect(() => {
     if (save.watch === 'fast') { const r = engine.runToEnd(); setEvents([...r.events].reverse().filter((x) => commentary(x, home.name, away.name)).slice(0, 60)); finish(); return; }
     let raf = 0; const tps = SPEED[save.watch] || 4;
@@ -114,6 +116,7 @@ export function Live() {
           {([['shots', 'match.shots'], ['onTarget', 'match.shotsOn'], ['corners', 'match.corners'], ['fouls', 'match.fouls'], ['offsides', 'match.offsides']] as const).map(([k, l]) => <div className="stat" key={k}><b>{st.home[k]}</b><span>{t(l)}</span><b>{st.away[k]}</b></div>)}
           <div className="stat"><b>{st.home.xg.toFixed(2)}</b><span>{t('match.xg')}</span><b>{st.away.xg.toFixed(2)}</b></div>
         </div>
+        {att && <div className="card"><div className="row2 sm"><Icon name="crowd" size={16} /><b>{att.att.toLocaleString()}</b><span className="mut">/ {att.cap.toLocaleString()} · %{Math.round(att.fill * 100)}</span><span className="sp" /><Tag c={att.fill >= 0.95 ? 'g' : att.fill < 0.4 ? 'r' : undefined}>{t(att.fill >= 0.95 ? 'atm.full' : att.fill >= 0.7 ? 'atm.good' : att.fill >= 0.4 ? 'atm.half' : 'atm.empty')}</Tag></div></div>}
         <div className="card"><h3>{t('match.timeline')}</h3>{events.map((e, i) => <div className="ev" key={i}><b>{e.minute}{e.extra ? `+${e.extra}` : ''}'</b><span>{<EvIcon t={e.type} />}{commentary(e, home.name, away.name)}</span></div>)}</div>
       </div>
       {panel === 'tactics' && <Modal onClose={() => setPanel('')}><h3 className="gold">{t('match.intervene')}</h3><p className="sm mut">{t('tactic.warnDisruption')}</p>

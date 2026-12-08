@@ -6,6 +6,9 @@ import { useStore } from '../game/store';
 import * as G from '../game/state';
 import { Bar, Emblem, Modal, Tag, TopBar, Nav, Jersey, HeatMap, Icon, PlayerCard, LargeCard, Stars, Flag, money, wrongPos } from '../ui/common';
 import { SkillBadge } from '../ui/icons';
+import * as C from '../game/club';
+import { SAT_COLORS, SAT_ICONS, satLevel, clubCfg } from '@fi/shared';
+import { NewsList } from './club';
 
 export const Page = ({ title, back, children, nav = false, right, sub, banner }: { title: string; back?: boolean; children: React.ReactNode; nav?: boolean; right?: React.ReactNode; sub?: string; banner?: string }) => (
   <><TopBar title={title} back={back} right={right} sub={sub} banner={banner} /><div className="content">{children}</div>{nav && <Nav />}</>
@@ -50,6 +53,7 @@ export function Home() {
       </div>
       {last && <div className="card"><h3>{t('home.lastResult')}</h3><div className="row"><b>{G.clubDef(s, last.opp).short}</b><span className="sp" /><span className="big">{last.gf} - {last.ga}</span><span className="sp" /><Tag c={last.gf > last.ga ? 'g' : last.gf < last.ga ? 'r' : 'y'}>{t(last.gf > last.ga ? 'result.win' : last.gf < last.ga ? 'result.loss' : 'result.draw')}</Tag></div></div>}
       <div className="card"><h3>{t('home.injured')}</h3>{hurt.length ? hurt.map((p) => <div className="row sm" key={p.id}><span>{p.name}</span><span className="sp" />{p.injury ? <Tag c="r"><Icon name="injury" size={11} /> {p.injury.matchesLeft}</Tag> : <Tag c="y"><Icon name="redcard" size={11} /> {p.suspension}</Tag>}</div>) : <span className="mut sm">{t('home.noInjuries')}</span>}</div>
+      <ClubSummary />
       <Assistant />
       <div className="card"><h3>{t('home.tasks')}</h3><Missions /></div>
     </Page>
@@ -379,4 +383,15 @@ export function Training() {
       <div className="grid2">{TRAININGS.filter((tr) => (p.position === 'GK' ? true : tr.id !== 'gkReflex')).map((tr) => <div className="card" key={tr.id} style={{ margin: 0 }}><div className="bold sm">{t(`training.${tr.id === 'recovery' ? 'recoveryName' : tr.id}`)}</div><div className="sm mut">{t('training.cost')}: {tr.cost} · −{tr.fitnessCost}%</div>{tr.team ? <Tag>{t('training.team')}</Tag> : tr.temp ? <Tag c="y">{t('training.temp')}</Tag> : <Tag>{t('training.permanent')}</Tag>}<button className="btn sm full" style={{ marginTop: 6 }} disabled={s.money < tr.cost} onClick={() => run(tr.id)}>{t('training.start')}</button></div>)}</div>
     </Page>
   );
+}
+
+function ClubSummary() {
+  const s = useSave(), go = useStore((x) => x.go), e = C.ensureEco(s); C.ensureSales(s);
+  const nh = C.nextHome(s), fc = nh ? C.ticketForecast(s, nh) : null, lv = satLevel(e.sat), act = e.sponsors.active.filter((a) => a.seasonsLeft > 0);
+  const tile = (icon: string, label: string, val: React.ReactNode, to: string, col?: string) => <button className="kpi" style={{ textAlign: 'start', cursor: 'pointer' }} onClick={() => go(to)}><small><Icon name={icon} size={12} /> {label}</small><b style={col ? { color: col } : undefined}>{val}</b></button>;
+  return <div className="card"><h3>{t('home.club')}</h3><div className="kgrid">
+    {tile('crowd', t('fans.total'), e.fans.toLocaleString(), 'fans')}{tile(SAT_ICONS[lv], t('fans.satisfaction'), Math.round(e.sat), 'fans', SAT_COLORS[lv])}{tile('badge', t('menu.rep'), Math.round(e.rep), 'reputation')}
+    {tile('ticket', t('home.occ'), fc ? `%${Math.round(fc.occ * 100)}` : '-', 'tickets')}{tile('coin', t('home.matchIncome'), fc ? fc.revenue.toLocaleString() : '-', 'tickets')}{tile('handshake', t('home.sponsors'), act.length, 'sponsors')}
+    {tile('news', t('menu.news'), e.news.length, 'news')}{tile('skx', 'SkorX', `${C.skxLeft(s)}/${clubCfg().skorx.daily}`, 'skorx', '#ffcb2f')}</div>
+    {e.news[0] && <div style={{ marginTop: 8 }}><NewsList limit={1} /></div>}</div>;
 }
