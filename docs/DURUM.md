@@ -6,7 +6,7 @@ Sürüm 0.1.0. ✅ = çalışıyor ve test edildi · 🟡 = kısmen · ❌ = yok
 - ✅ **Maç motoru**: tick tabanlı gerçek simülasyon (top sahipliği, hat/şerit, atak→şut→xG→gol/kurtarış/direk/blok, korner, faul, kart, penaltı, ofsayt, sakatlık, kontra, yorgunluk), olaylardan istatistik, ısı haritası, pas bağlantıları, şut haritası, oyuncu puanı/maçın oyuncusu, uzatma+penaltı atışları, canlı komut (taktik/diziliş/değişiklik/rol/set-piece/sakinleştir/teşvik), otomatik asistan, deterministik yeniden oynatma
 - ✅ Oyuncu üretimi (24+7 özellik, mevkiye göre ağırlıklı genel güç, 1–7 yıldız bağımsız, özel yetenekler 4 kademe), kart kademeleri (erkek/kadın paletleri, renk körlüğü simgesi)
 - ✅ 12 diziliş + menajer seviyesine göre kilit; 🟡 özel diziliş (doğrulama var, arayüzü yok)
-- 🟡 **10.000 oyuncu**: üretici 5.000 erkek + 5.000 kadın deterministik üretebilir (`generateWorldPlayers`) ancak oyun şu an kalıcı bir 10k veritabanı yerine her pazar yenilemesinde ~48 oyuncu üretir; bot kulüp kadroları kulübe özel üretilir ve transfer edilemez. 480 benzersiz portre var (her portre birden çok oyuncuda tekrar eder; aynı oyuncuda sabit).
+- 🟡 **10.000 oyuncu**: üretici 5.000 erkek + 5.000 kadın deterministik üretebilir (`generateWorldPlayers`) ancak oyun şu an kalıcı bir 10k veritabanı yerine her pazar yenilemesinde ~48 oyuncu üretir; bot kulüp kadroları kulübe özel üretilir ve transfer edilemez. Kullanıcının sağladığı 100 erkek + 100 kadın portre kullanılıyor (erkek futbolcular erkek, kadın futbolcular kadın portresi; her portre birden çok oyuncuda tekrar eder, aynı oyuncuda sabit). Yaklaşık 50 erkek portresi düşük çözünürlüklü (kaynak ~160x96) ve bulanık görünür.
 - ✅ 20 ülke × 2 kademe lig (TR 4), erkek + ayrı kadın ligleri, 12 takım/lig, fikstür, puan durumu eşitlik kuralları, yükselme/düşme
 
 ## Faz 2 — Arayüz (web/mobil, 390px için tasarlandı)
@@ -14,7 +14,7 @@ Sürüm 0.1.0. ✅ = çalışıyor ve test edildi · 🟡 = kısmen · ❌ = yok
 - ✅ Ana sayfa, kadro (dokunarak yer değiştirme), taktikler + roller, oyuncu detayı, canlı **2D saha** (numaralı noktalar, topa sahip oyuncu vurgusu), canlı istatistik, olay akışı/anlatım, canlı müdahale + değişiklik, hız seçenekleri, maç raporu, ısı haritası, puan durumu (yükselme/düşme renkleri), transfer pazarı, antrenman, stadyum, finans, teknik ekip, tesisler, başarılar, görevler, basın toplantısı, asistan (kural tabanlı), mağaza (test yer tutucu), ayarlar, profil
 - 🟡 **16 dil**: TR ve EN tam (~600 anahtar); diğer 14 dil yalnızca çekirdek arayüz (~52 anahtar), kalanı İngilizceye düşer. Çeviriler makine kalitesinde yazıldı — ana dili konuşan kişi gözden geçirmeli.
 - 🟡 Sürükle-bırak yok (dokun-dokun yer değiştirme); kupa/turnuva modları yok; özel diziliş editörü yok
-- 🟡 Görseller: portreler prosedürel düz illüstrasyon (fotogerçekçi değil); ChatGPT önizlemesindeki kadar cilalı değil
+- 🟡 Görseller: portreler kullanıcının sağladığı illüstrasyonlar; ChatGPT önizlemesindeki kadar cilalı değil
 
 ## Faz 3 — Kariyer ve ekonomi
 - ✅ Tam sezon döngüsü, XP/menajer seviyesi (100 + 25·seviye^1.4), sakatlık/ceza, kondisyon, moral, kimya, maaş/gelir, stadyum, transfer (satış üst sınırı +%50, %5 vergi), kiralama, antrenman (potansiyel sınırı), yıldız artırma koşulları, geçici güçlendirmeler

@@ -14,7 +14,7 @@ const ALT: Partial<Record<Position, Position[]>> = {
   LM: ['LW'], RM: ['RW'], LW: ['LM', 'ST'], RW: ['RM', 'ST'], CF: ['ST', 'CAM'], ST: ['CF'],
 };
 
-export const PORTRAITS_PER_GENDER = 240;
+export const PORTRAITS_PER_GENDER = 100;
 
 export interface GenOptions {
   gender: Gender;
