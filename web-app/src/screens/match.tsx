@@ -4,7 +4,8 @@ import { Tactics, getFormation } from '@fi/shared';
 import { t, tv, tCount, getLang } from '../i18n';
 import { useStore } from '../game/store';
 import * as G from '../game/state';
-import { Bar, Emblem, HeatMap, Modal, Nav, Tag, TopBar } from '../ui/common';
+import { Bar, Emblem, HeatMap, Modal, Nav, Tag, TopBar, Icon } from '../ui/common';
+const EvIcon = ({ t }: { t: string }) => { const m: Record<string, string> = { goal: 'ball', yellow: 'warn', red: 'redcard', secondYellow: 'redcard', injury: 'injury', sub: 'swap' }; return m[t] ? <Icon name={m[t]} size={13} style={{ marginInlineEnd: 5, color: t === 'yellow' ? '#ffd24a' : t === 'goal' ? '#fff' : undefined }} /> : null; };
 import { Page, TacticsPanel } from './main';
 
 const SPEED: Record<string, number> = { summary: 14, normal: 4, detailed: 2 }; // tick/sn → ~75 sn / 4 dk / 8 dk
@@ -16,7 +17,7 @@ export function PreMatch() {
   return (
     <Page title={t('match.start')} back>
       <div className="card center"><div className="row" style={{ justifyContent: 'space-around' }}><Emblem club={f.home === G.MY_ID ? s.club : opp} size={60} /><b className="big">VS</b><Emblem club={f.home === G.MY_ID ? opp : s.club} size={60} /></div><p>{G.clubDef(s, f.home).name} – {G.clubDef(s, f.away).name}</p></div>
-      {warn && <div className="card" style={{ borderColor: 'var(--red)' }}>⚠ {t('team.warnInjured')} <button className="btn sm" onClick={() => mut((x: G.Save) => G.autoPick(x))}>{t('team.autoLineup')}</button></div>}
+      {warn && <div className="card" style={{ borderColor: 'var(--red)' }}><Icon name="warn" size={14} /> {t('team.warnInjured')} <button className="btn sm" onClick={() => mut((x: G.Save) => G.autoPick(x))}>{t('team.autoLineup')}</button></div>}
       <div className="card"><h3>{t('match.mode')}</h3>
         <div className="seg">{(['auto', 'mixed', 'manual'] as const).map((m) => <button key={m} className={s.mode === m ? 'on' : ''} onClick={() => mut((x: G.Save) => { x.mode = m; })}>{t(`match.${m}`)}</button>)}</div><p className="sm mut">{t(`match.${s.mode}Desc`)}</p>
         <h3>{t('match.watch.summary').split('(')[0] && t('league.speed') && t('match.speed')}</h3>
@@ -101,7 +102,7 @@ export function Live() {
     <div className="app" style={{ height: '100%' }}>
       <div className="top"><div className="row sp" style={{ justifyContent: 'center', gap: 12 }}><Emblem club={{ colors: [home.color, '#fff'], emblem: { shape: 0, icon: 0, pattern: 0 } }} size={26} /><b className="sm">{home.short}</b><span className="big" style={{ fontSize: 24 }}>{snap.score[0]} - {snap.score[1]}</span><b className="sm">{away.short}</b><Emblem club={{ colors: [away.color, '#fff'], emblem: { shape: 0, icon: 0, pattern: 0 } }} size={26} /></div><span className="chip gold">⏱ {engine.displayMinute}'</span><span className="badge-demo">{t('match.live')}</span></div>
       <div className="content">
-        <canvas ref={cv} className="pitch" style={{ width: '100%', height: 200 }} />
+        <canvas ref={cv} className="pitch2d" style={{ width: '100%', height: 200 }} />
         <div className="row" style={{ margin: '8px 0' }}>
           <button className="btn sm sec" onClick={() => setPaused(!paused)}>{paused ? '▶' : '⏸'}</button>
           <button className="btn sm sec" onClick={() => setSpeedMul(speedMul === 1 ? 2 : speedMul === 2 ? 4 : 1)}>x{speedMul}</button>
@@ -112,7 +113,7 @@ export function Live() {
           {([['shots', 'match.shots'], ['onTarget', 'match.shotsOn'], ['corners', 'match.corners'], ['fouls', 'match.fouls'], ['offsides', 'match.offsides']] as const).map(([k, l]) => <div className="stat" key={k}><b>{st.home[k]}</b><span>{t(l)}</span><b>{st.away[k]}</b></div>)}
           <div className="stat"><b>{st.home.xg.toFixed(2)}</b><span>{t('match.xg')}</span><b>{st.away.xg.toFixed(2)}</b></div>
         </div>
-        <div className="card"><h3>{t('match.timeline')}</h3>{events.map((e, i) => <div className="ev" key={i}><b>{e.minute}{e.extra ? `+${e.extra}` : ''}'</b><span>{e.type === 'goal' ? '⚽ ' : e.type === 'yellow' ? '🟨 ' : e.type === 'red' || e.type === 'secondYellow' ? '🟥 ' : e.type === 'injury' ? '🩹 ' : e.type === 'sub' ? '🔄 ' : ''}{commentary(e, home.name, away.name)}</span></div>)}</div>
+        <div className="card"><h3>{t('match.timeline')}</h3>{events.map((e, i) => <div className="ev" key={i}><b>{e.minute}{e.extra ? `+${e.extra}` : ''}'</b><span>{<EvIcon t={e.type} />}{commentary(e, home.name, away.name)}</span></div>)}</div>
       </div>
       {panel === 'tactics' && <Modal onClose={() => setPanel('')}><h3 className="gold">{t('match.intervene')}</h3><p className="sm mut">{t('tactic.warnDisruption')}</p>
         <TacticsPanel tactics={snap.tactics[mySide] as Tactics} onChange={(patch) => cmd({ type: 'tactics', patch })} />
@@ -146,14 +147,14 @@ export function Report() {
         {r.penalties && <div className="sm gold">{t('match.penalties')}: {r.penalties[0]}-{r.penalties[1]}</div>}
         <Tag c={gf > ga ? 'g' : gf < ga ? 'r' : 'y'}>{t(gf > ga ? 'result.win' : gf < ga ? 'result.loss' : 'result.draw')}</Tag>
         <div className="sm mut" style={{ marginTop: 6 }}>{t('match.xpGained')}: +{last?.xp} · {t('match.moneyGained')}: {last && (last.money >= 0 ? '+' : '')}{last?.money.toLocaleString()}</div></div>
-      {motm && <div className="card"><h3>{t('match.motm')}</h3><b>{motm.name}</b> · {motm.rating.toFixed(1)} · ⚽{motm.goals} 🅰{motm.assists}</div>}
+      {motm && <div className="card"><h3>{t('match.motm')}</h3><b>{motm.name}</b> · {motm.rating.toFixed(1)} · <Icon name="ball" size={13} /> {motm.goals} · <Icon name="boot" size={13} /> {motm.assists}</div>}
       <div className="card"><h3>{t('match.goals')}</h3>{goals.map((e, i) => <div className="ev" key={i}><b>{e.minute}'</b><span>{e.side === 'home' ? cfg.home.short : cfg.away.short} · {e.playerName}{e.assistName ? ` (${e.assistName})` : ''} · {e.score[0]}-{e.score[1]}</span></div>)}{!goals.length && <span className="mut">-</span>}</div>
       <div className="card"><h3>{cfg.home.short} – {cfg.away.short}</h3>{rows.map(([k, u, a, b]) => <div className="stat" key={k}><b>{a}{u}</b><span>{t(k)}<div className="b"><i style={{ width: `${(a / Math.max(1, a + b)) * 100}%`, background: cfg.home.color }} /><i style={{ width: `${(b / Math.max(1, a + b)) * 100}%`, background: cfg.away.color }} /></div></span><b>{b}{u}</b></div>)}</div>
       <div className="card"><h3>{t('match.heatmap')}</h3><div className="seg" style={{ marginBottom: 8 }}><button className={heat === 'team' ? 'on' : ''} onClick={() => setHeat('team')}>{t('match.heat.team')}</button>{mine.slice(0, 3).map((p) => <button key={p.id} className={heat === p.id ? 'on' : ''} onClick={() => setHeat(p.id)}>{p.name.split(' ').pop()}</button>)}</div>
         <HeatMap data={heat === 'team' ? r.heat.ball[my] : r.heat.players[heat]} cols={HEAT_COLS} rows={HEAT_ROWS} /></div>
       <div className="card"><h3>{t('match.ratings')}</h3>{mine.map((p) => <div className="plist" key={p.id}><span className="sp sm">{p.name} ({t(`pos.${p.pos}`)})</span><span className="sm mut">{p.minutes}'</span><b style={{ color: p.rating >= 7.5 ? 'var(--green)' : p.rating < 6 ? 'var(--red)' : 'var(--txt)' }}>{p.rating.toFixed(1)}</b></div>)}</div>
-      {(r.injuries.filter((i) => i.side === my).length > 0) && <div className="card"><h3>{t('match.newInjuries')}</h3>{r.injuries.filter((i) => i.side === my).map((i) => <div key={i.playerId} className="sm">🩹 {mine.find((p) => p.id === i.playerId)?.name} – {i.matches} {t('common.matches')}</div>)}</div>}
-      {(r.suspensions.filter((i) => i.side === my).length > 0) && <div className="card"><h3>{t('match.newSuspensions')}</h3>{r.suspensions.filter((i) => i.side === my).map((i) => <div key={i.playerId} className="sm">🟥 {mine.find((p) => p.id === i.playerId)?.name} – {i.matches}</div>)}</div>}
+      {(r.injuries.filter((i) => i.side === my).length > 0) && <div className="card"><h3>{t('match.newInjuries')}</h3>{r.injuries.filter((i) => i.side === my).map((i) => <div key={i.playerId} className="sm"><Icon name="injury" size={13} /> {mine.find((p) => p.id === i.playerId)?.name} – {i.matches} {t('common.matches')}</div>)}</div>}
+      {(r.suspensions.filter((i) => i.side === my).length > 0) && <div className="card"><h3>{t('match.newSuspensions')}</h3>{r.suspensions.filter((i) => i.side === my).map((i) => <div key={i.playerId} className="sm"><Icon name="redcard" size={13} /> {mine.find((p) => p.id === i.playerId)?.name} – {i.matches}</div>)}</div>}
       <button className="btn full" onClick={() => root('home')}>{t('match.continue')}</button>
       <div style={{ height: 24 }} />
     </Page>
@@ -166,8 +167,8 @@ export function SeasonEnd() {
   const go = () => { mut((x: G.Save) => { const r = G.endSeason(x); G.startNextSeason(x, r); }); root('home'); };
   return (
     <Page title={t('league.seasonEnd')}>
-      <div className="card center"><div className="big gold">{sum.rank}.</div>{sum.champion && <h2>🏆 {t('league.champion')}</h2>}{sum.promoted && <h3 style={{ color: 'var(--green)' }}>{t('league.promoted')}</h3>}{sum.relegated && <h3 style={{ color: 'var(--red)' }}>{t('league.relegated')}</h3>}
-        <p>{t('transfer.price')}: 💰{sum.prize.toLocaleString()}</p></div>
+      <div className="card center"><div className="big gold">{sum.rank}.</div>{sum.champion && <h2><Icon name="trophy" size={22} /> {t('league.champion')}</h2>}{sum.promoted && <h3 style={{ color: 'var(--green)' }}>{t('league.promoted')}</h3>}{sum.relegated && <h3 style={{ color: 'var(--red)' }}>{t('league.relegated')}</h3>}
+        <p>{t('transfer.price')}: <Icon name="coin" size={14} /> {sum.prize.toLocaleString()}</p></div>
       <button className="btn full" onClick={go}>{t('league.newSeason')}</button>
     </Page>
   );
@@ -177,7 +178,7 @@ export function Matches() {
   const s = useStore((x) => x.save as G.Save), go = useStore((x) => x.go);
   return (
     <Page title={t('nav.matches')} nav>
-      <button className="btn full" disabled={G.seasonOver(s)} onClick={() => go('prematch')}>⚽ {t('home.playMatch')}</button>
+      <button className="btn full" disabled={G.seasonOver(s)} onClick={() => go('prematch')}>{<Icon name="ball" size={18} />} {t('home.playMatch')}</button>
       <div className="card" style={{ marginTop: 12 }}><h3>{t('league.results')}</h3>{s.history.length === 0 && <span className="mut">-</span>}{s.history.map((h, i) => <div key={i} className="row plist sm"><span>{t('league.round')} {h.round}</span><span className="sp">{h.home ? s.club.short : G.clubDef(s, h.opp).short} - {h.home ? G.clubDef(s, h.opp).short : s.club.short}</span><b>{h.home ? `${h.gf}-${h.ga}` : `${h.ga}-${h.gf}`}</b><Tag c={h.gf > h.ga ? 'g' : h.gf < h.ga ? 'r' : 'y'}>{t(h.gf > h.ga ? 'result.W' : h.gf < h.ga ? 'result.L' : 'result.D')}</Tag></div>)}</div>
       <button className="btn sec full" onClick={() => go('league')}>{t('more.table')}</button>
     </Page>

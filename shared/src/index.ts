@@ -12,3 +12,4 @@ export * from './schedule';
 export * from './leagues';
 export * from './botSquad';
 export * from './svg';
+export * from './cardstyle';

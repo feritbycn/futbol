@@ -1,15 +1,18 @@
-import React, { useMemo, useState } from 'react';
-import { Player, FORMATIONS, getFormation, ALL_ATTRS, OUTFIELD_ATTRS, GK_ATTRS, POSITIONS, TRAININGS, TrainingId, xpForNextLevel, STADIUM_STAGES, stadiumUpgradeCost, canStarUp, starUpRequirements,
-  ROLES, SKILL_TIER_KEYS, isAvailable, leagueName, countryName, flag, Tactics, LOAN_MATCHES, loanFee, LoanTerm, transferTax, teamStars, posGroup, cardTier } from '@fi/shared';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Player, FORMATIONS, getFormation, OUTFIELD_ATTRS, GK_ATTRS, TRAININGS, TrainingId, xpForNextLevel, canStarUp, starUpRequirements,
+  ROLES, isAvailable, leagueName, countryName, flag, Tactics, LOAN_MATCHES, loanFee, LoanTerm, transferTax, posGroup, cardClass, faceStats, positionFit, teamStrength, autoLineup, autoBench, COUNTRIES, SKILL_FOR_FIELD, SKILL_FOR_GK } from '@fi/shared';
 import { t, fmt, getLang, tCount } from '../i18n';
 import { useStore } from '../game/store';
 import * as G from '../game/state';
-import { Bar, Emblem, Modal, PlayerCard, Tag, TopBar, Nav, Jersey, stars, starLabel, HeatMap } from '../ui/common';
+import { Bar, Emblem, Modal, Tag, TopBar, Nav, Jersey, HeatMap, Icon, PlayerCard, LargeCard, Stars, Flag, money, wrongPos } from '../ui/common';
+import { SkillBadge } from '../ui/icons';
 
-const Page = ({ title, back, children, nav = false, right }: { title: string; back?: boolean; children: React.ReactNode; nav?: boolean; right?: React.ReactNode }) => (
-  <><TopBar title={title} back={back} right={right} /><div className="content">{children}</div>{nav && <Nav />}</>
+export const Page = ({ title, back, children, nav = false, right, sub, banner }: { title: string; back?: boolean; children: React.ReactNode; nav?: boolean; right?: React.ReactNode; sub?: string; banner?: string }) => (
+  <><TopBar title={title} back={back} right={right} sub={sub} banner={banner} /><div className="content">{children}</div>{nav && <Nav />}</>
 );
 const useSave = () => useStore((s) => s.save as G.Save);
+function usePulse(v: number) { const prev = useRef(v); const [k, setK] = useState(0); useEffect(() => { if (v > prev.current) setK((x) => x + 1); prev.current = v; }, [v]); return k; }
+
 
 export function Home() {
   const s = useSave(), go = useStore((x) => x.go), root = useStore((x) => x.root);
@@ -42,11 +45,11 @@ export function Home() {
               <div className="center"><Emblem club={f.home === G.MY_ID ? opp : s.club} size={52} /><div className="sm">{f.home === G.MY_ID ? opp.short : s.club.short}</div></div>
             </div>
             <div className="grid2 sm mut center" style={{ margin: '8px 0' }}><span>{t('home.power')}: <b className="gold">{pw.effective}</b></span><span>{t('home.opponentPower')}: <b>{oppPw?.effective}</b></span></div>
-            <button className="btn full" onClick={() => go('prematch')}>⚽ {t('home.playMatch')}</button>
+            <button className="btn full" onClick={() => go('prematch')}><Icon name="ball" size={18} /> {t('home.playMatch')}</button>
           </>)}
       </div>
       {last && <div className="card"><h3>{t('home.lastResult')}</h3><div className="row"><b>{G.clubDef(s, last.opp).short}</b><span className="sp" /><span className="big">{last.gf} - {last.ga}</span><span className="sp" /><Tag c={last.gf > last.ga ? 'g' : last.gf < last.ga ? 'r' : 'y'}>{t(last.gf > last.ga ? 'result.win' : last.gf < last.ga ? 'result.loss' : 'result.draw')}</Tag></div></div>}
-      <div className="card"><h3>{t('home.injured')}</h3>{hurt.length ? hurt.map((p) => <div className="row sm" key={p.id}><span>{p.name}</span><span className="sp" />{p.injury ? <Tag c="r">🩹 {p.injury.matchesLeft}</Tag> : <Tag c="y">🟥 {p.suspension}</Tag>}</div>) : <span className="mut sm">{t('home.noInjuries')}</span>}</div>
+      <div className="card"><h3>{t('home.injured')}</h3>{hurt.length ? hurt.map((p) => <div className="row sm" key={p.id}><span>{p.name}</span><span className="sp" />{p.injury ? <Tag c="r"><Icon name="injury" size={11} /> {p.injury.matchesLeft}</Tag> : <Tag c="y"><Icon name="redcard" size={11} /> {p.suspension}</Tag>}</div>) : <span className="mut sm">{t('home.noInjuries')}</span>}</div>
       <Assistant />
       <div className="card"><h3>{t('home.tasks')}</h3><Missions /></div>
     </Page>
@@ -65,7 +68,7 @@ function Assistant() {
   const gks = s.players.filter((p) => p.position === 'GK'); if (gks.length && Math.max(...gks.map((g) => g.ovr)) < G.leagueOf(s.leagueId).baseOvr - 6) msgs.push(t('assistant.keeper'));
   const wages = s.players.reduce((a, p) => a + p.contract.salary, 0); if (wages * 8 > s.money) msgs.push(t('assistant.wage'));
   const bf = s.players.find((p) => !s.lineupIds.includes(p.id) && p.position === 'ST' && p.form > 70); if (bf) msgs.push(t('assistant.benchForm'));
-  return <div className="card"><h3>🧠 {t('assistant.title')}</h3>{msgs.length ? msgs.slice(0, 4).map((m, i) => <p key={i} className="sm" style={{ margin: '4px 0' }}>• {m}</p>) : <span className="mut sm">{t('assistant.none')}</span>}<p className="mut" style={{ fontSize: 10 }}>{t('assistant.rule')}</p></div>;
+  return <div className="card"><h3><Icon name="wand" size={14} /> {t('assistant.title')}</h3>{msgs.length ? msgs.slice(0, 4).map((m, i) => <p key={i} className="sm" style={{ margin: '4px 0' }}>• {m}</p>) : <span className="mut sm">{t('assistant.none')}</span>}<p className="mut" style={{ fontSize: 10 }}>{t('assistant.rule')}</p></div>;
 }
 
 const MISSIONS = [{ id: 'play3', k: 'mission.play3', f: (s: G.Save) => s.stats.played, goal: 3, xp: 30 }, { id: 'win', k: 'mission.winLeague', f: (s: G.Save) => s.stats.won, goal: 1, xp: 25 },
@@ -77,13 +80,83 @@ function Missions() {
       <button className="btn sm" disabled={!done || got} onClick={() => mut((x: G.Save) => { x.claimed.push(m.id); G.addXp(x, m.xp); x.money += m.xp * 100; })}>{got ? t('mission.claimed') : `+${m.xp}XP`}</button></div>; })}<p className="mut" style={{ fontSize: 10 }}>{t('mission.noAds')}</p></>;
 }
 
+
 // ---- Takım ----
+/** Formasyon yuvalarını satırlara ayırır ve kartları çakışmadan yerleştirir (px cinsinden). */
+export function layoutLineup(slots: { pos: string; x: number; y: number }[], W: number) {
+  const idx = slots.map((s, i) => ({ ...s, i })).sort((a, b) => b.y - a.y);
+  const rows: typeof idx[] = []; let avg = 0;
+  for (const s of idx) { const last = rows[rows.length - 1]; if (last && Math.abs(avg - s.y) < 0.09) { last.push(s); avg = last.reduce((a, b) => a + b.y, 0) / last.length; } else { rows.push([s]); avg = s.y; } }
+  const R = rows.length, gap = 4;
+  const spanOf = (r: number) => W * (0.84 + 0.16 * (R > 1 ? r / (R - 1) : 1)) - 8; // üst satır perspektif nedeniyle biraz dar
+  let cw = W * 0.25;
+  rows.forEach((row, r) => { cw = Math.min(cw, (spanOf(r) - gap * (row.length - 1)) / row.length); });
+  cw = Math.max(40, Math.floor(cw));
+  const ch = cw * 1.3, vgap = Math.max(6, ch * 0.07), padT = 14, padB = 12;
+  const H = Math.round(padT + R * ch + (R - 1) * vgap + padB);
+  const out: { i: number; x: number; y: number }[] = [];
+  rows.forEach((row, r) => {
+    const span = spanOf(r), left = (W - span) / 2, sorted = [...row].sort((a, b) => a.x - b.x);
+    const pos = sorted.map((s) => left + cw / 2 + s.x * (span - cw));
+    for (let k = 1; k < pos.length; k++) pos[k] = Math.max(pos[k], pos[k - 1] + cw + gap);
+    const over = pos.length ? pos[pos.length - 1] + cw / 2 - (W - 4) : 0; if (over > 0) for (let k = 0; k < pos.length; k++) pos[k] -= over;
+    const under = pos.length ? 4 - (pos[0] - cw / 2) : 0; if (under > 0) for (let k = 0; k < pos.length; k++) pos[k] += under;
+    const cy = padT + r * (ch + vgap) + ch / 2;
+    sorted.forEach((s, k) => out.push({ i: s.i, x: pos[k], y: cy }));
+  });
+  return { cw, ch, H, cells: out };
+}
+function PitchBg() {
+  return (
+    <svg className="pitch-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      {Array.from({ length: 8 }, (_, i) => { const y0 = 4 + i * 12, y1 = y0 + 12, w0 = 10 - (y0 / 100) * 10, w1 = 10 - (y1 / 100) * 10; return <polygon key={i} points={`${w0},${y0} ${100 - w0},${y0} ${100 - w1},${y1} ${w1},${y1}`} fill={i % 2 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.08)'} />; })}
+      <polygon points="10,4 90,4 100,100 0,100" fill="none" stroke="#fff" strokeOpacity=".55" strokeWidth=".5" />
+      <line x1="5" y1="50" x2="95" y2="50" stroke="#fff" strokeOpacity=".5" strokeWidth=".45" />
+      <ellipse cx="50" cy="50" rx="13" ry="7.5" fill="none" stroke="#fff" strokeOpacity=".5" strokeWidth=".45" />
+      <polygon points="30,100 70,100 66,82 34,82" fill="none" stroke="#fff" strokeOpacity=".5" strokeWidth=".45" />
+      <polygon points="41,100 59,100 58,92 42,92" fill="none" stroke="#fff" strokeOpacity=".5" strokeWidth=".45" />
+      <polygon points="35,4 65,4 63,15 37,15" fill="none" stroke="#fff" strokeOpacity=".4" strokeWidth=".4" />
+      <path d="M40 82 Q50 72 60 82" fill="none" stroke="#fff" strokeOpacity=".45" strokeWidth=".4" />
+    </svg>
+  );
+}
+export function PitchLineup({ s, selected, onTap }: { s: G.Save; selected: string | null; onTap: (id: string) => void }) {
+  const ref = useRef<HTMLDivElement>(null); const [W, setW] = useState(340);
+  useEffect(() => { const el = ref.current; if (!el) return; const ro = new ResizeObserver(() => setW(el.clientWidth || 340)); ro.observe(el); setW(el.clientWidth || 340); return () => ro.disconnect(); }, []);
+  const f = getFormation(s.formationId), byId = new Map(s.players.map((p) => [p.id, p]));
+  const L = useMemo(() => layoutLineup(f.slots, W), [f.id, W]);
+  return (
+    <div className="pitch" ref={ref} style={{ height: L.H }}>
+      <PitchBg />
+      {L.cells.map((c) => { const p = byId.get(s.lineupIds[c.i]); if (!p) return null; const sl = f.slots[c.i];
+        return <div key={c.i} className="pslot" style={{ left: c.x, top: c.y }}><PlayerCard p={p} variant="mini" width={L.cw} pos={sl.pos} warnPos={wrongPos(p, sl.pos)} bad={!isAvailable(p)} selected={selected === p.id} onClick={() => onTap(p.id)} /></div>; })}
+    </div>
+  );
+}
+function PowerPanel({ s }: { s: G.Save }) {
+  const pw = G.setupPower(G.mySetup(s)); const k = usePulse(pw.effective);
+  const stars = Math.round(pw.stars * 2) / 2;
+  const row = (icon: string, label: string, v: number, kind: string) => <div className="pi"><div className="t"><Icon name={icon} size={14} />{label}</div><b>{v}</b><Bar v={v} max={100} kind={kind} /></div>;
+  return (
+    <div className="card">
+      <div className="power">
+        <div className="pshield">
+          <svg viewBox="0 0 120 126"><defs><linearGradient id="gs" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff3a8" /><stop offset=".5" stopColor="#e8b923" /><stop offset="1" stopColor="#8a5c00" /></linearGradient></defs>
+            {Array.from({ length: 9 }, (_, i) => <ellipse key={'l' + i} cx={14 + i * 1.4} cy={92 - i * 7.5} rx="3" ry="6.5" fill="url(#gs)" transform={`rotate(${-30 + i * 6} ${14 + i * 1.4} ${92 - i * 7.5})`} />)}
+            {Array.from({ length: 9 }, (_, i) => <ellipse key={'r' + i} cx={106 - i * 1.4} cy={92 - i * 7.5} rx="3" ry="6.5" fill="url(#gs)" transform={`rotate(${30 - i * 6} ${106 - i * 1.4} ${92 - i * 7.5})`} />)}
+            <path d="M30 14H90L102 28V74Q102 94 84 104L60 118 36 104Q18 94 18 74V28Z" fill="url(#gs)" /><path d="M34 20H86L96 31V73Q96 90 80 99L60 110 40 99Q24 90 24 73V31Z" fill="#0a1330" /></svg>
+          <div className="pin"><small>{t('team.power')}</small><b key={k} className={k ? 'pulse' : ''}>{pw.effective}</b><span className="stars pstars">{Array.from({ length: 5 }, (_, i) => <i key={i} className={i < Math.round(stars) ? 'on' : ''}>★</i>)}</span></div>
+        </div>
+        <div className="pgrid">{row('sword', t('team.attack'), Math.round(pw.attack), '')}{row('target', t('team.midfield'), Math.round(pw.midfield), 'g')}{row('shield', t('team.defense'), Math.round(pw.defense), '')}{row('glove', t('team.keeper'), Math.round(pw.keeper), 'y')}</div>
+      </div>
+      <div className="mini3"><div>{t('home.chemistry')} <b>{Math.round(s.chemistry)}</b><Bar v={s.chemistry} kind="g" /></div><div>{t('home.morale')} <b>{Math.round(s.morale)}</b><Bar v={s.morale} kind="y" /></div><div>{t('player.fitness')} <b>{Math.round(pw.avgFit)}%</b><Bar v={pw.avgFit} kind="p" /></div></div>
+    </div>
+  );
+}
 export function Team() {
   const s = useSave(), mut = useStore((x) => x.mutate), go = useStore((x) => x.go);
-  const [sel, setSel] = useState<string | null>(null), [detail, setDetail] = useState<Player | null>(null), [filter, setFilter] = useState('ALL');
-  const f = getFormation(s.formationId), byId = new Map(s.players.map((p) => [p.id, p]));
-  const xi = s.lineupIds.map((id) => byId.get(id)) as Player[];
-  const pw = G.setupPower(G.mySetup(s));
+  const [sel, setSel] = useState<string | null>(null), [detail, setDetail] = useState<Player | null>(null);
+  const byId = new Map(s.players.map((p) => [p.id, p]));
   const tap = (id: string) => {
     if (!sel) return setSel(id);
     if (sel === id) { setDetail(byId.get(id) as Player); return setSel(null); }
@@ -96,53 +169,68 @@ export function Team() {
     });
     setSel(null);
   };
-  const warn = xi.some((p) => p.injury) ? t('team.warnInjured') : xi.some((p) => p.suspension > 0) ? t('team.warnSuspended') : '';
-  const rest = s.players.filter((p) => !s.lineupIds.includes(p.id) && (filter === 'ALL' || posGroup(p.position) === filter)).sort((a, b) => b.ovr - a.ovr);
+  const forms = G.unlockedFormations(s), fi = forms.findIndex((f) => f.id === s.formationId);
+  const step = (d: number) => mut((x: G.Save) => { const l = G.unlockedFormations(x); const n = l[(l.findIndex((f) => f.id === x.formationId) + d + l.length) % l.length]; x.formationId = n.id; G.autoPick(x); });
+  const my = G.mySetup(s), sp = my.setPieces, nm = (id: string) => (byId.get(id)?.name || '-').split(' ').slice(-1)[0];
+  const ready = s.players.filter((p) => !p.injury && p.fitness >= 50).length, dev = s.players.filter((p) => canStarUp(p).ok || p.devPoints > 0).length;
+  const skillsN = s.players.reduce((a, p) => a + p.skills.length, 0);
+  const warn = s.lineupIds.some((id) => byId.get(id)?.injury) ? t('team.warnInjured') : s.lineupIds.some((id) => (byId.get(id)?.suspension || 0) > 0) ? t('team.warnSuspended') : '';
+  const box = (ic: string, title: string, info: string | undefined, to: string, span: number, params?: any) => <button key={to + title} className="mbox" style={{ gridColumn: `span ${span}` }} onClick={() => go(to, params)}><Icon name={ic} size={26} /><b>{title}</b>{info && <small>{info}</small>}</button>;
   return (
-    <Page title={t('team.title')} nav right={<button className="btn sec sm" onClick={() => go('tactics')}>{t('tactic.title')}</button>}>
-      <div className="card">
-        <div className="row"><select value={s.formationId} onChange={(e) => mut((x: G.Save) => { x.formationId = e.target.value; G.autoPick(x); })} style={{ width: 'auto', flex: 1 }}>
-          {FORMATIONS.map((fm) => <option key={fm.id} value={fm.id} disabled={fm.unlockLevel > s.managerLevel}>{fm.id}{fm.unlockLevel > s.managerLevel ? ` 🔒 ${t('team.locked')} ${fm.unlockLevel}` : ''}</option>)}</select>
-          <button className="btn sm" onClick={() => mut((x: G.Save) => G.autoPick(x))}>{t('team.autoLineup')}</button></div>
-        {warn && <p style={{ color: 'var(--red)' }} className="sm">⚠ {warn}</p>}
-        <div style={{ position: 'relative', width: '100%', aspectRatio: "3/4.3", background: 'linear-gradient(#0f5a2c,#0b4724)', borderRadius: 12, marginTop: 8, border: '1px solid #fff3' }}>
-          {f.slots.map((sl, i) => { const p = xi[i]; if (!p) return null; return (
-            <div key={i} style={{ position: 'absolute', left: `${sl.x * 80 + 10}%`, top: `${(1 - sl.y) * 74 + 11}%`, transform: 'translate(-50%,-50%)', outline: sel === p.id ? '2px solid #fff' : 'none', borderRadius: 8 }}>
-              <PlayerCard p={p} small pos={sl.pos} bad={!isAvailable(p)} onClick={() => tap(p.id)} /></div>); })}
-        </div>
-        <div className="grid3 center sm" style={{ marginTop: 8 }}><span>{t('team.attack')} <b>{pw.attack}</b></span><span>{t('team.midfield')} <b>{pw.midfield}</b></span><span>{t('team.defense')} <b>{pw.defense}</b></span><span>{t('team.keeper')} <b>{pw.keeper}</b></span><span>{t('team.power')} <b className="gold">{pw.effective}</b></span><span>★ {pw.stars}</span></div>
-        <p className="mut sm">{t('team.dragHint')}</p>
+    <Page title={t('team.title')} nav right={<button className="btn sec sm" onClick={() => go('tactics')}><Icon name="tactics" size={15} /> {t('tactic.title')}</button>}>
+      <div className="row" style={{ marginBottom: 10 }}>
+        <div className="row sp" style={{ background: 'linear-gradient(180deg,#12306e,#0a1a45)', border: '1px solid #2a6bff', borderRadius: 14, padding: '4px 6px' }}>
+          <button className="rbtn" style={{ width: 32, height: 32 }} onClick={() => step(-1)}><Icon name="back" size={16} /></button>
+          <b className="sp center" style={{ fontSize: 17, whiteSpace: 'nowrap' }}>{s.formationId}</b>
+          <button className="rbtn" style={{ width: 32, height: 32 }} onClick={() => step(1)}><Icon name="chev" size={16} /></button></div>
+        <button className="btn sm" onClick={() => mut((x: G.Save) => G.autoSetup(x))}><Icon name="wand" size={15} /> {t('team.autoSetup')}</button>
+        <button className="btn sec sm" onClick={() => mut((x: G.Save) => G.autoPick(x))}><Icon name="crown" size={15} /> {t('team.best11')}</button>
       </div>
-      <div className="card"><h3>{t('team.bench')}</h3><div className="row" style={{ overflowX: 'auto' }}>{s.benchIds.map((id) => byId.get(id)).filter(Boolean).map((p) => <div key={p!.id} style={{ outline: sel === p!.id ? '2px solid #fff' : 'none', borderRadius: 8 }}><PlayerCard p={p!} small bad={!isAvailable(p!)} onClick={() => tap(p!.id)} /></div>)}</div></div>
-      <div className="card"><h3>{t('team.squad')} ({s.players.length})</h3>
-        <div className="seg" style={{ marginBottom: 8 }}>{['ALL', 'GK', 'DEF', 'MID', 'ATT'].map((g) => <button key={g} className={filter === g ? 'on' : ''} onClick={() => setFilter(g)}>{g === 'ALL' ? t('team.all') : g}</button>)}</div>
-        {rest.map((p) => <div className="plist" key={p.id} onClick={() => tap(p.id)}><PlayerCard p={p} small bad={!isAvailable(p)} /><div className="sp"><div className="bold sm">{p.name} {flag(p.nationality)}</div><div className="mut sm">{t(`pos.${p.position}`)} · {p.age} · {t('player.fitness')} {Math.round(p.fitness)}%</div>
-          <div>{p.injury && <Tag c="r">🩹 {p.injury.matchesLeft}</Tag>} {p.suspension > 0 && <Tag c="y">🟥 {p.suspension}</Tag>} {(p as any)._loanLeft != null && <Tag>{t('transfer.onLoan')} {(p as any)._loanLeft}</Tag>}</div></div>
-          <button className="btn sec sm" onClick={(e) => { e.stopPropagation(); setDetail(p); }}>ℹ</button></div>)}
+      {warn && <p className="sm" style={{ color: 'var(--red)', margin: '0 0 8px' }}><Icon name="warn" size={14} /> {warn}</p>}
+      <PitchLineup s={s} selected={sel} onTap={tap} />
+      <p className="sm mut" style={{ margin: '6px 2px 10px' }}>{t('team.dragHint')}</p>
+      <PowerPanel s={s} />
+      <div className="mgrid" style={{ gridTemplateColumns: 'repeat(12,1fr)' }}>
+        {box('kadro', t('mg.squad'), `${s.players.length}/${G.SQUAD_CAP}`, 'roster', 4)}{box('dumbbell', t('more.training'), t('mg.ready', { n: ready }), 'training', 4)}{box('trend', t('mg.dev'), t('mg.devN', { n: dev }), 'development', 4)}
+        {box('skill', t('mg.skills'), t('mg.skillsN', { n: skillsN }), 'skills', 3)}{box('shirt', t('mg.kits'), undefined, 'kits', 3)}{box('formation', t('mg.formations'), s.formationId, 'formations', 3)}{box('captain', t('mg.captain'), nm(sp.captain), 'picker', 3, { kind: 'captain' })}
+        {box('bench', t('mg.bench'), `${s.benchIds.length}`, 'bench', 3)}{box('ball', t('mg.penalty'), nm(sp.penalty), 'picker', 3, { kind: 'penalty' })}{box('freekick', t('mg.freekick'), nm(sp.freeKick), 'picker', 3, { kind: 'freeKick' })}{box('corner', t('mg.corners'), `${nm(sp.cornerLeft)}/${nm(sp.cornerRight)}`, 'picker', 3, { kind: 'corners' })}
       </div>
-      {detail && <PlayerDetail p={byId.get(detail.id) || detail} onClose={() => setDetail(null)} />}
+      {detail && <PlayerDetail p={byId.get(detail.id) || detail} ctx="squad" onClose={() => setDetail(null)} />}
     </Page>
   );
 }
 
-export function PlayerDetail({ p, onClose, extra }: { p: Player; onClose: () => void; extra?: React.ReactNode }) {
-  const s = useSave(), mut = useStore((x) => x.mutate), tier = cardTier(p.ovr, p.gender);
-  const attrs = p.position === 'GK' ? [...GK_ATTRS, 'shortPass', 'longPass'] : OUTFIELD_ATTRS;
-  const star = canStarUp(p), isMine = s.players.some((x) => x.id === p.id);
-  const avg = p.stats.apps ? (p.stats.ratingSum / p.stats.apps).toFixed(1) : '-';
+export function PlayerDetail({ p, onClose, ctx = 'squad', extra }: { p: Player; onClose: () => void; ctx?: 'squad' | 'market'; extra?: React.ReactNode }) {
+  const s = useSave(), mut = useStore((x) => x.mutate), go = useStore((x) => x.go), notify = useStore((x) => x.notify), celebrate = useStore((x) => x.celebrate);
+  const isMine = s.players.some((x) => x.id === p.id), star = canStarUp(p), avg = p.stats.apps ? (p.stats.ratingSum / p.stats.apps).toFixed(1) : '-';
+  const cls = cardClass(p.ovr, p.gender), fs = faceStats(p), watched = (s.watchlist || []).includes(p.id), inXI = s.lineupIds.includes(p.id);
+  const loan = (p as any)._loanLeft != null;
+  const info: [string, string][] = [[t('player.ovr'), String(p.ovr)], [t('player.level'), String(p.level)], [t('player.potential'), String(p.potential)], [t('player.age'), String(p.age)], [t('player.position'), t(`pos.${p.position}`)], [t('player.nation'), countryName(p.nationality, getLang())],
+    [t('player.value'), money(p.marketValue)], [t('player.salary'), money(p.contract.salary)], [t('player.contract'), `${p.contract.seasonsLeft} ${t('player.seasons')}`], [t('player.fitness'), `${Math.round(p.fitness)}%`], [t('player.morale'), String(Math.round(p.morale))], [t('player.form'), String(Math.round(p.form))]];
   return (
     <Modal onClose={onClose}>
-      <div className="row"><PlayerCard p={p} /><div className="sp"><h3 style={{ margin: 0 }}>{p.name} {flag(p.nationality)}</h3><div className="sm mut">{t(tier.nameKey)} · {t(`pos.${p.position}`)} · {p.age}y · {p.heightCm}cm/{p.weightKg}kg</div>
-        <div className="gold">{stars(p.stars)} <span className="sm">{starLabel(p.stars)}</span></div><div className="sm">{t('player.potential')}: {p.potential} · {t('player.level')}: {p.level}</div>
-        <div className="sm">{t('player.value')}: 💰{fmt(p.marketValue)} · {t('player.salary')}: {fmt(p.contract.salary)}</div><div className="sm">{t('player.foot')}: {p.foot === 'L' ? t('player.left') : t('player.right')} · {t('player.weakFoot')}: {'★'.repeat(p.weakFoot)}</div></div></div>
-      <div className="grid2" style={{ marginTop: 8 }}>{(attrs as string[]).map((k) => <div key={k}><div className="row sm"><span>{t(`attr.${k}`)}</span><span className="sp" /><b>{(p.attrs as any)[k]}</b></div><Bar v={(p.attrs as any)[k]} kind={(p.attrs as any)[k] > 75 ? 'g' : (p.attrs as any)[k] > 55 ? '' : 'r'} /></div>)}</div>
-      <h3 style={{ marginTop: 12 }}>{t('player.skills')}</h3>{p.skills.length ? p.skills.map((k) => <Tag key={k.id} c="y">{t(`skill.${k.id}`)} · {t(SKILL_TIER_KEYS[k.tier])}</Tag>) : <span className="mut sm">-</span>}
-      <h3 style={{ marginTop: 12 }}>{t('player.stats')}</h3><div className="grid3 sm center"><span>{t('player.apps')}<br /><b>{p.stats.apps}</b></span><span>{t('player.goals')}<br /><b>{p.stats.goals}</b></span><span>{t('player.assists')}<br /><b>{p.stats.assists}</b></span><span>{t('player.avgRating')}<br /><b>{avg}</b></span><span>{t('player.yellow')}<br /><b>{p.stats.yellow}</b></span><span>{t('player.red')}<br /><b>{p.stats.red}</b></span></div>
-      {isMine && <div style={{ marginTop: 10 }}><button className="btn sm" disabled={!star.ok} onClick={() => mut((x: G.Save) => G.starUp(x, p.id))}>⭐ {t('player.starUp')} ({p.devPoints} {t('player.devPoints')})</button>{!star.ok && p.stars < 7 && <span className="sm mut"> {star.missing.join(', ')}</span>}</div>}
+      <LargeCard p={p} />
+      <div className="row" style={{ justifyContent: 'center', margin: '8px 0' }}><span className="chip" style={{ borderColor: cls.accent, color: cls.accent }}>{t(cls.nameKey)}</span><span className="chip">{t('player.foot')}: {p.foot === 'L' ? t('player.left') : t('player.right')}</span><span className="chip">{p.heightCm} cm</span></div>
+      <div className="card" style={{ marginTop: 8 }}><div className="grid3">{info.map(([k, v]) => <div key={k}><div className="sm mut">{k}</div><b>{v}</b></div>)}</div></div>
+      <div className="card"><h3>{t('detail.abilities')}</h3>{fs.map((f) => <div key={f.key} style={{ marginBottom: 6 }}><div className="row sm"><span>{t(`card.${f.key}`)}</span><span className="sp" /><b>{f.v}</b></div><Bar v={f.v} kind={f.v >= 80 ? 'g' : f.v >= 60 ? '' : f.v >= 45 ? 'y' : 'r'} /></div>)}</div>
+      <div className="card"><h3>{t('player.skills')}</h3><div className="skrow">{p.skills.length ? p.skills.map((k) => <span key={k.id} className="row" style={{ gap: 5, background: '#0a1a42', border: '1px solid #234a9f', borderRadius: 999, padding: '3px 9px 3px 3px' }}><SkillBadge id={k.id} tier={k.tier} size={24} /><span className="sm">{t(`skill.${k.id}`)}</span></span>) : <span className="mut sm">-</span>}</div></div>
+      <div className="card"><h3>{t('player.stats')}</h3><div className="grid3 sm center"><span>{t('player.apps')}<br /><b>{p.stats.apps}</b></span><span>{t('player.goals')}<br /><b>{p.stats.goals}</b></span><span>{t('player.assists')}<br /><b>{p.stats.assists}</b></span><span>{t('player.avgRating')}<br /><b>{avg}</b></span><span>{t('player.yellow')}<br /><b>{p.stats.yellow}</b></span><span>{t('player.red')}<br /><b>{p.stats.red}</b></span></div></div>
       {extra}
+      <div className="grid2" style={{ marginTop: 8 }}>
+        {isMine && !loan && <button className="btn sec" onClick={() => { onClose(); go('training', { pid: p.id }); }}><Icon name="dumbbell" size={16} /> {t('detail.train')}</button>}
+        {isMine && <button className="btn sec" disabled={!star.ok} onClick={() => { const ok = mut((x: G.Save) => G.starUp(x, p.id)); if (ok) celebrate({ kind: 'star', title: 'fx.star', sub: p.name }); }}><Icon name="trend" size={16} /> {t('detail.develop')}</button>}
+        {isMine && <button className="btn sec" onClick={() => { onClose(); go('skills', { pid: p.id }); }}><Icon name="skill" size={16} /> {t('detail.teachSkill')}</button>}
+        {isMine && !loan && <button className="btn sec" onClick={() => { const r = mut((x: G.Save) => G.extendContract(x, p.id)); notify(r.ok ? t('common.success') : t(r.err || 'common.error')); }}><Icon name="clipboard" size={16} /> {t('detail.extend')} · {money(p.contract.salary * 10)}</button>}
+        {isMine && !inXI && <button className="btn sec" onClick={() => { mut((x: G.Save) => G.addToXI(x, p.id)); onClose(); }}><Icon name="kadro" size={16} /> {t('detail.addXI')}</button>}
+        <button className="btn sec" onClick={() => mut((x: G.Save) => G.toggleWatch(x, p.id))}><Icon name={watched ? 'heartFill' : 'heart'} size={16} /> {t(watched ? 'detail.unwatch' : 'detail.watch')}</button>
+        {isMine && !loan && <button className="btn danger" onClick={() => { const r = mut((x: G.Save) => G.sell(x, p.id)); if (r.ok) { useStore.getState().celebrate({ kind: 'sell', title: 'fx.sell', sub: `+${money(r.net)}` }); onClose(); } else notify(t(r.err || 'common.error')); }}><Icon name="coin" size={16} /> {t('transfer.sell')} · {money(G.salePrice(s, p))}</button>}
+      </div>
+      {p.stars < 7 && isMine && !star.ok && <p className="sm mut" style={{ marginTop: 6 }}>{t('detail.starReq')}: {star.missing.map((m) => t(`req.${m}`)).join(', ')}</p>}
+      <button className="btn full" style={{ marginTop: 10 }} onClick={onClose}>{t('common.close')}</button>
     </Modal>
   );
 }
+
 
 // ---- Taktik ----
 const OPTS: [keyof Tactics, string, string[], string][] = [
@@ -182,48 +270,113 @@ export function League() {
             return <tr key={r.id} className={`${r.id === G.MY_ID ? 'me' : ''} ${up ? 'up' : ''} ${dn ? 'dn' : ''}`}><td>{i + 1}</td><td className="l"><div className="row"><Emblem club={c} size={22} /><span className="sm">{c.short}</span></div></td><td>{pw}</td><td>{r.played}</td><td>{r.gd}</td><td><b>{r.points}</b></td>
               <td>{r.form.map((f, j) => <span key={j} style={{ color: f === 'W' ? 'var(--green)' : f === 'L' ? 'var(--red)' : 'var(--gold)' }}>●</span>)}</td></tr>; })}</tbody></table>
         <p className="sm mut">{t('league.promotionNote', { n: lg.upSpots, m: lg.downSpots })}</p></div>
-      {top && <div className="card"><h3>{t('league.topScorer')} ({t('league.myClub')})</h3><div className="row"><PlayerCard p={top} small /><b>{top.name}</b><span className="sp" /><span className="big gold">{top.stats.goals}</span></div></div>}
+      {top && <div className="card"><h3>{t('league.topScorer')} ({t('league.myClub')})</h3><div className="row"><PlayerCard p={top} variant="mini" /><b>{top.name}</b><span className="sp" /><span className="big gold">{top.stats.goals}</span></div></div>}
       <div className="card"><h3>{t('league.fixtures')}</h3>{s.fixtures.filter((f) => f.round >= s.round && f.round < s.round + 2 && (f.home === G.MY_ID || f.away === G.MY_ID)).map((f) => <div key={f.id} className="row sm"><span>{t('league.round')} {f.round}</span><span className="sp" /><span>{G.clubDef(s, f.home).short} - {G.clubDef(s, f.away).short}</span></div>)}</div>
     </Page>
   );
 }
 
+
 // ---- Transfer ----
-export function Transfer() {
-  const s = useSave(), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify);
-  const [tab, setTab] = useState<'market' | 'mine'>('market'), [pos, setPos] = useState('ALL'), [det, setDet] = useState<Player | null>(null);
-  const list = s.market.filter((p) => pos === 'ALL' || posGroup(p.position) === pos);
-  const doBuy = (id: string) => { const r = mut((x: G.Save) => G.buy(x, id)); notify(r.ok ? t('transfer.bought') : t(r.err || 'common.error')); setDet(null); };
-  const doSell = (id: string) => { const r = mut((x: G.Save) => G.sell(x, id)); notify(r.ok ? `${t('transfer.sold')} +${fmt(r.net)}` : t(r.err || 'common.error')); setDet(null); };
-  const doLoan = (id: string, term: LoanTerm) => { const r = mut((x: G.Save) => G.loanIn(x, id, term)); notify(r.ok ? t('transfer.bought') : t(r.err || 'common.error')); setDet(null); };
+type TTab = 'market' | 'mine' | 'watch' | 'offers' | 'loans';
+interface Flt { minOvr: number; maxAge: number; minPot: number; minStars: number; maxPrice: number; country: string; type: 'all' | 'sale' | 'loan' }
+const FLT0: Flt = { minOvr: 0, maxAge: 99, minPot: 0, minStars: 0, maxPrice: 1e12, country: '', type: 'all' };
+function TransferRow({ p, s, mode, onOpen, onBuy, onLoan, onSell }: { p: Player; s: G.Save; mode: TTab; onOpen: () => void; onBuy?: () => void; onLoan?: () => void; onSell?: () => void }) {
+  const mut = useStore((x) => x.mutate), watched = (s.watchlist || []).includes(p.id), loanL = G.isLoanListing(p);
+  const price = mode === 'mine' ? G.salePrice(s, p) : p.marketValue;
   return (
-    <Page title={t('transfer.title')} nav>
-      <div className="seg" style={{ marginBottom: 8 }}><button className={tab === 'market' ? 'on' : ''} onClick={() => setTab('market')}>{t('transfer.market')}</button><button className={tab === 'mine' ? 'on' : ''} onClick={() => setTab('mine')}>{t('transfer.mySquad')}</button></div>
-      <p className="sm mut">{t('transfer.category', { cat: t(s.club.gender === 'M' ? 'club.male' : 'club.female') })} · {t('transfer.capHint')}</p>
-      <div className="seg" style={{ marginBottom: 8 }}>{['ALL', 'GK', 'DEF', 'MID', 'ATT'].map((g) => <button key={g} className={pos === g ? 'on' : ''} onClick={() => setPos(g)}>{g === 'ALL' ? t('team.all') : g}</button>)}</div>
-      {tab === 'market' ? <div className="card">{list.length === 0 && <span className="mut">{t('transfer.noResults')}</span>}{list.map((p) => <div className="plist" key={p.id} onClick={() => setDet(p)}><PlayerCard p={p} small /><div className="sp"><div className="bold sm">{p.name}</div><div className="sm mut">{t(`pos.${p.position}`)} · {p.age}y · POT {p.potential}</div></div><div className="center"><div className="gold bold">💰{fmt(p.marketValue)}</div></div></div>)}</div>
-        : <div className="card">{s.players.map((p) => <div className="plist" key={p.id} onClick={() => setDet(p)}><PlayerCard p={p} small /><div className="sp"><div className="bold sm">{p.name}</div><div className="sm mut">{t('transfer.maxSale')}: {fmt(G.salePrice(s, p))}</div></div><div className="gold bold">💰{fmt(p.marketValue)}</div></div>)}</div>}
-      {det && <PlayerDetail p={det} onClose={() => setDet(null)} extra={
-        s.market.some((x) => x.id === det.id) ? <div style={{ marginTop: 12 }}><button className="btn full" onClick={() => doBuy(det.id)}>{t('transfer.buy')} 💰{fmt(det.marketValue)}</button>
-          <label>{t('transfer.loan')}</label><div className="seg">{([1, 3, 5, 10, 'halfSeason'] as LoanTerm[]).map((term) => <button key={String(term)} onClick={() => doLoan(det.id, term)}>{LOAN_MATCHES[String(term)]} {t('common.matches')}<br />{fmt(loanFee(det.marketValue, term))}</button>)}</div></div>
-          : <div style={{ marginTop: 12 }}><div className="sm">{t('transfer.sellFor')}: 💰{fmt(G.salePrice(s, det))} · {t('transfer.tax')}: {fmt(transferTax(G.salePrice(s, det)))}</div><button className="btn danger full" style={{ marginTop: 6 }} onClick={() => doSell(det.id)}>{t('transfer.sell')}</button></div>} />}
+    <div className="trow" onClick={onOpen}>
+      <PlayerCard p={p} variant="medium" warnPos={false} hideStatus={mode !== 'mine'} />
+      <div className="mid">
+        <div className="nm"><Flag cc={p.nationality} /><span>{p.name}</span></div>
+        <Stars n={p.stars} />
+        <div className="meta">{t('player.age')} {p.age} <span className="mut">|</span> {t('player.potential')} {p.potential}</div>
+        <div className="skrow">{p.skills.slice(0, 3).map((k) => <SkillBadge key={k.id} id={k.id} tier={k.tier} size={24} />)}{!p.skills.length && <span className="sm mut">{t(cardClass(p.ovr, p.gender).nameKey)}</span>}</div>
+      </div>
+      <div className="rt" onClick={(e) => e.stopPropagation()}>
+        <button className={`heart ${watched ? 'on' : ''}`} onClick={() => mut((x: G.Save) => G.toggleWatch(x, p.id))} aria-label="watch"><Icon name={watched ? 'heartFill' : 'heart'} size={22} /></button>
+        <div className="price"><Icon name="coin" size={16} />{money(price)}</div>
+        {mode === 'mine' ? <button className="btn danger sm" onClick={onSell}>{t('transfer.sell')}</button>
+          : loanL ? <div className="col" style={{ gap: 4, alignItems: 'flex-end' }}><button className="btn green sm" onClick={onLoan}>{t('transfer.loan')}</button><span className="sm mut">{LOAN_MATCHES['5']} {t('common.matches')} · {fmt(loanFee(p.marketValue, 5))}</span></div>
+            : <button className="btn green sm" onClick={onBuy}><Icon name="cart" size={14} /> {t('common.buy')}</button>}
+      </div>
+    </div>
+  );
+}
+export function Transfer() {
+  const s = useSave(), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify), celebrate = useStore((x) => x.celebrate);
+  const [tab, setTab] = useState<TTab>('market'), [pos, setPos] = useState('ALL'), [det, setDet] = useState<{ p: Player; ctx: 'market' | 'squad' } | null>(null);
+  const [q, setQ] = useState(''), [sort, setSort] = useState('ovr'), [flt, setFlt] = useState<Flt>(FLT0), [showF, setShowF] = useState(false), [confirm, setConfirm] = useState<{ p: Player; kind: 'buy' | 'loan' | 'sell'; term?: LoanTerm } | null>(null), [limit, setLimit] = useState(30);
+  const watch = s.watchlist || [];
+  const base = tab === 'mine' ? s.players : tab === 'watch' ? [...s.market, ...s.players].filter((p) => watch.includes(p.id)) : tab === 'loans' ? s.players.filter((p) => (p as any)._loanLeft != null) : s.market;
+  const list = useMemo(() => {
+    const ql = q.trim().toLowerCase();
+    const f = base.filter((p) => (pos === 'ALL' || posGroup(p.position) === pos) && (!ql || p.name.toLowerCase().includes(ql)) && p.ovr >= flt.minOvr && p.age <= flt.maxAge && p.potential >= flt.minPot && p.stars >= flt.minStars && p.marketValue <= flt.maxPrice
+      && (!flt.country || p.nationality === flt.country) && (flt.type === 'all' || (flt.type === 'loan') === G.isLoanListing(p)));
+    const key: Record<string, (p: Player) => number> = { ovr: (p) => -p.ovr, age: (p) => p.age, pot: (p) => -p.potential, stars: (p) => -p.stars, price: (p) => p.marketValue };
+    return [...f].sort((a, b) => key[sort](a) - key[sort](b));
+  }, [base, pos, q, flt, sort]);
+  const countries = useMemo(() => [...new Set(s.market.concat(s.players).map((p) => p.nationality))].sort(), [s.market.length]);
+  const doBuy = (p: Player) => { const r = mut((x: G.Save) => G.buy(x, p.id)); setConfirm(null); setDet(null); if (r.ok) celebrate({ kind: p.ovr >= 90 ? 'legend' : 'buy', title: p.ovr >= 90 ? 'fx.legend' : 'fx.buy', player: p }); else notify(t(r.err || 'common.error')); };
+  const doLoan = (p: Player, term: LoanTerm) => { const r = mut((x: G.Save) => G.loanIn(x, p.id, term)); setConfirm(null); setDet(null); if (r.ok) celebrate({ kind: 'transfer', title: 'fx.transfer', player: p }); else notify(t(r.err || 'common.error')); };
+  const doSell = (p: Player) => { const r = mut((x: G.Save) => G.sell(x, p.id)); setConfirm(null); setDet(null); if (r.ok) celebrate({ kind: 'sell', title: 'fx.sell', sub: `+${money(r.net)}` }); else notify(t(r.err || 'common.error')); };
+  const tabs: [TTab, string, number?][] = [['market', 'transfer.market'], ['mine', 'transfer.mySquad'], ['watch', 'transfer.watchlist', watch.length], ['offers', 'transfer.offers', s.offers?.length], ['loans', 'transfer.loans']];
+  return (
+    <Page title={t('transfer.title')} sub={t('transfer.subtitle')} banner="stadium" nav>
+      <div className="seg scroll" style={{ marginBottom: 10 }}>{tabs.map(([id, k, n]) => <button key={id} className={tab === id ? 'on' : ''} onClick={() => { setTab(id); setLimit(30); }}>{t(k)}{n ? ` (${n})` : ''}</button>)}</div>
+      {tab !== 'offers' && <>
+        <div className="row" style={{ marginBottom: 8 }}><div className="seg scroll sp">{['ALL', 'GK', 'DEF', 'MID', 'ATT'].map((g) => <button key={g} className={pos === g ? 'on' : ''} onClick={() => setPos(g)}>{g === 'ALL' ? t('team.all') : t(`grp.${g}`)}</button>)}</div>
+          <button className="rbtn" onClick={() => setShowF(true)} aria-label="filter"><Icon name="filter" size={18} /></button></div>
+        <div className="row" style={{ marginBottom: 10 }}>
+          <select value={sort} onChange={(e) => setSort(e.target.value)} style={{ flex: 1 }}>{[['ovr', 'player.ovr'], ['age', 'player.age'], ['pot', 'player.potential'], ['stars', 'filter.stars'], ['price', 'transfer.price']].map(([v, k]) => <option key={v} value={v}>{t(k)}</option>)}</select>
+          <div style={{ position: 'relative', flex: 1.2 }}><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('transfer.searchPlayer')} /></div></div>
+        {tab === 'market' && <p className="sm mut" style={{ margin: '0 2px 8px' }}>{t('transfer.category', { cat: t(s.club.gender === 'M' ? 'club.male' : 'club.female') })}</p>}
+        {list.length === 0 && <div className="card center mut">{t('transfer.noResults')}</div>}
+        {list.slice(0, limit).map((p) => <TransferRow key={p.id} p={p} s={s} mode={tab} onOpen={() => setDet({ p, ctx: tab === 'mine' || tab === 'loans' || s.players.some((x) => x.id === p.id) ? 'squad' : 'market' })}
+          onBuy={() => setConfirm({ p, kind: 'buy' })} onLoan={() => setConfirm({ p, kind: 'loan', term: 5 })} onSell={() => setConfirm({ p, kind: 'sell' })} />)}
+        {list.length > limit && <button className="btn sec full" onClick={() => setLimit(limit + 30)}>{t('common.more')}</button>}
+      </>}
+      {tab === 'offers' && ((s.offers || []).length === 0 ? <div className="card center mut">{t('transfer.noOffers')}</div> : (s.offers || []).map((o) => { const p = s.players.find((x) => x.id === o.playerId); if (!p) return null; return (
+        <div className="trow" key={o.id}><PlayerCard p={p} variant="medium" /><div className="mid"><div className="nm"><span>{p.name}</span></div><div className="meta">{o.club}</div><div className="price"><Icon name="coin" size={16} />{money(o.price)}</div><div className="sm mut">{t('transfer.tax')}: {money(transferTax(o.price))}</div></div>
+          <div className="rt"><button className="btn green sm" onClick={() => { const r = mut((x: G.Save) => G.acceptOffer(x, o.id)); if (r.ok) celebrate({ kind: 'sell', title: 'fx.sell', sub: `+${money(r.net)}` }); else notify(t(r.err || 'common.error')); }}>{t('transfer.accept')}</button><button className="btn sec sm" onClick={() => mut((x: G.Save) => G.declineOffer(x, o.id))}>{t('transfer.decline')}</button></div></div>); }))}
+      {showF && <Modal onClose={() => setShowF(false)}><h3 className="gold">{t('transfer.filter')}</h3>
+        {([['minOvr', 'player.ovr', 0, 99], ['maxAge', 'player.age', 16, 45], ['minPot', 'player.potential', 0, 99], ['minStars', 'filter.stars', 0, 7]] as const).map(([k, l, lo, hi]) => <div key={k}><label>{t(l)}: {(flt as any)[k] === 99 && k === 'maxAge' ? '—' : (flt as any)[k]}</label><input type="range" min={lo} max={hi} value={(flt as any)[k] > hi ? hi : (flt as any)[k]} onChange={(e) => setFlt({ ...flt, [k]: +e.target.value })} /></div>)}
+        <label>{t('transfer.maxPrice')}: {flt.maxPrice >= 1e12 ? '—' : money(flt.maxPrice)}</label><select value={String(flt.maxPrice)} onChange={(e) => setFlt({ ...flt, maxPrice: +e.target.value })}>{[1e12, 5e6, 1e6, 250000, 50000, 10000].map((v) => <option key={v} value={v}>{v >= 1e12 ? '—' : money(v)}</option>)}</select>
+        <label>{t('filter.country')}</label><select value={flt.country} onChange={(e) => setFlt({ ...flt, country: e.target.value })}><option value="">—</option>{countries.map((c) => <option key={c} value={c}>{flag(c)} {countryName(c, getLang())}</option>)}</select>
+        <div className="seg" style={{ marginTop: 10 }}>{(['all', 'sale', 'loan'] as const).map((k) => <button key={k} className={flt.type === k ? 'on' : ''} onClick={() => setFlt({ ...flt, type: k })}>{t(k === 'all' ? 'team.all' : k === 'sale' ? 'transfer.forSale' : 'transfer.forLoan')}</button>)}</div>
+        <div className="grid2" style={{ marginTop: 12 }}><button className="btn sec" onClick={() => setFlt(FLT0)}>{t('common.reset')}</button><button className="btn" onClick={() => setShowF(false)}>{t('common.ok')}</button></div></Modal>}
+      {confirm && <Modal onClose={() => setConfirm(null)}><h3 className="gold center">{t(confirm.kind === 'buy' ? 'transfer.confirmBuy' : confirm.kind === 'loan' ? 'transfer.confirmLoan' : 'transfer.confirmSell')}</h3>
+        <div className="row" style={{ justifyContent: 'center' }}><PlayerCard p={confirm.p} variant="medium" /><div><b>{confirm.p.name}</b><div className="price"><Icon name="coin" size={16} />{money(confirm.kind === 'sell' ? G.salePrice(s, confirm.p) : confirm.kind === 'loan' ? loanFee(confirm.p.marketValue, confirm.term as LoanTerm) : confirm.p.marketValue)}</div>
+          <div className="sm mut">{t('finance.balance')}: {money(s.money)}</div>{confirm.kind === 'sell' && <div className="sm mut">{t('transfer.tax')}: {money(transferTax(G.salePrice(s, confirm.p)))}</div>}</div></div>
+        {confirm.kind === 'loan' && <><label>{t('transfer.loanTerm')}</label><div className="seg">{([1, 3, 5, 10, 'halfSeason'] as LoanTerm[]).map((term) => <button key={String(term)} className={confirm.term === term ? 'on' : ''} onClick={() => setConfirm({ ...confirm, term })}>{LOAN_MATCHES[String(term)]} {t('common.matches')}<br />{fmt(loanFee(confirm.p.marketValue, term))}</button>)}</div></>}
+        {confirm.kind !== 'sell' && s.money < (confirm.kind === 'buy' ? confirm.p.marketValue : loanFee(confirm.p.marketValue, confirm.term as LoanTerm)) && <p style={{ color: 'var(--red)' }} className="center"><Icon name="warn" size={14} /> {t('transfer.noMoney')} ({t('transfer.missing')}: {money((confirm.kind === 'buy' ? confirm.p.marketValue : loanFee(confirm.p.marketValue, confirm.term as LoanTerm)) - s.money)})</p>}
+        <div className="grid2" style={{ marginTop: 12 }}><button className="btn sec" onClick={() => setConfirm(null)}>{t('common.cancel')}</button>
+          <button className={`btn ${confirm.kind === 'sell' ? 'danger' : 'green'}`} onClick={() => (confirm.kind === 'buy' ? doBuy(confirm.p) : confirm.kind === 'loan' ? doLoan(confirm.p, confirm.term as LoanTerm) : doSell(confirm.p))}>{t('common.confirm')}</button></div></Modal>}
+      {det && <PlayerDetail p={det.p} ctx={det.ctx} onClose={() => setDet(null)} extra={det.ctx === 'market' ? <div className="grid2" style={{ marginTop: 8 }}><button className="btn green" onClick={() => setConfirm({ p: det.p, kind: 'buy' })}><Icon name="cart" size={16} /> {t('common.buy')} · {money(det.p.marketValue)}</button><button className="btn sec" onClick={() => setConfirm({ p: det.p, kind: 'loan', term: 5 })}>{t('transfer.loan')}</button></div> : undefined} />}
     </Page>
   );
 }
 
 // ---- Antrenman ----
 export function Training() {
-  const s = useSave(), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify);
-  const [pid, setPid] = useState(s.players[0]?.id || '');
+  const s = useSave(), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify), celebrate = useStore((x) => x.celebrate), params = useStore((x) => x.params);
+  const [pid, setPid] = useState(params?.pid || s.players[0]?.id || '');
   const p = s.players.find((x) => x.id === pid) || s.players[0];
-  const run = (id: TrainingId) => { const r = mut((x: G.Save) => G.trainPlayer(x, pid, id)); notify(r.ok ? `${t('training.done')}${r.gained?.length ? ' · +1 ' + t(`attr.${r.gained[0]}`) : ''}${r.injured ? ' 🩹' : ''}` : t(r.err || 'common.error')); };
+  const run = (id: TrainingId) => {
+    const beforeCls = cardClass(p.ovr, p.gender).index, beforeOvr = p.ovr;
+    const r = mut((x: G.Save) => G.trainPlayer(x, pid, id));
+    if (!r.ok) return notify(t(r.err || 'common.error'));
+    const np = (useStore.getState().save as G.Save).players.find((x) => x.id === pid);
+    if (np && cardClass(np.ovr, np.gender).index > beforeCls) celebrate({ kind: 'upgrade', title: 'fx.upgrade', player: np });
+    else if (np && np.ovr > beforeOvr) celebrate({ kind: 'ovrUp', title: 'fx.ovrUp', sub: `${beforeOvr} → ${np.ovr}` });
+    else notify(`${t('training.done')}${r.gained?.length ? ' · +1 ' + t(`attr.${r.gained[0]}`) : ''}${r.injured ? ' !' : ''}`);
+  };
   return (
     <Page title={t('training.title')} back>
       <div className="card"><label>{t('training.pickPlayer')}</label><select value={p.id} onChange={(e) => setPid(e.target.value)}>{s.players.map((x) => <option key={x.id} value={x.id}>{x.name} ({x.ovr}/{x.potential})</option>)}</select>
-        <div className="row" style={{ marginTop: 8 }}><PlayerCard p={p} small /><div className="sp sm"><div>{t('player.fitness')}</div><Bar v={p.fitness} kind={p.fitness < 40 ? 'r' : 'g'} /><div className="mut" style={{ marginTop: 4 }}>{t('player.potential')}: {p.potential} · XP {p.xp}</div>{p.fitness < 35 && <div style={{ color: 'var(--red)' }}>{t('training.overtrain')}</div>}</div></div></div>
+        <div className="row" style={{ marginTop: 10 }}><PlayerCard p={p} variant="medium" /><div className="sp sm"><div>{t('player.fitness')}</div><Bar v={p.fitness} kind={p.fitness < 40 ? 'r' : 'g'} /><div className="mut" style={{ marginTop: 4 }}>{t('player.potential')}: {p.potential} · {t('player.level')} {p.level} · {t('player.devPoints')} {p.devPoints}</div>{p.fitness < 35 && <div style={{ color: 'var(--red)' }}><Icon name="warn" size={13} /> {t('training.overtrain')}</div>}</div></div></div>
       <div className="card"><h3>{t('training.boost')}</h3>{Object.entries(s.boosts).filter(([, v]) => v > 0).map(([k, v]) => <Tag key={k} c="g">{t(`boost.${k}`)} · {v}</Tag>)}<p className="sm mut">{t('boost.noStack')}</p></div>
       <div className="grid2">{TRAININGS.filter((tr) => (p.position === 'GK' ? true : tr.id !== 'gkReflex')).map((tr) => <div className="card" key={tr.id} style={{ margin: 0 }}><div className="bold sm">{t(`training.${tr.id === 'recovery' ? 'recoveryName' : tr.id}`)}</div><div className="sm mut">{t('training.cost')}: {tr.cost} · −{tr.fitnessCost}%</div>{tr.team ? <Tag>{t('training.team')}</Tag> : tr.temp ? <Tag c="y">{t('training.temp')}</Tag> : <Tag>{t('training.permanent')}</Tag>}<button className="btn sm full" style={{ marginTop: 6 }} disabled={s.money < tr.cost} onClick={() => run(tr.id)}>{t('training.start')}</button></div>)}</div>
     </Page>
   );
 }
-export { Page };

@@ -3,16 +3,17 @@ import { STADIUM_STAGES, stadiumUpgradeCost, COUNTRIES, leagueName, getFormation
 import { t, fmt, getLang, setLang, LANGS } from '../i18n';
 import { useStore } from '../game/store';
 import * as G from '../game/state';
-import { Bar, Emblem, Tag, Nav, PlayerCard, asset } from '../ui/common';
+import { Bar, Emblem, Tag, Nav, PlayerCard, asset, Icon, Stars } from '../ui/common';
 import { Page, PlayerDetail } from './main';
 
 const useSave = () => useStore((s) => s.save as G.Save);
 
+const I_COIN = <Icon name="coin" size={18} />, I_AD = <Icon name="ads" size={16} />, I_GEM = <Icon name="gem" size={14} />, I_BALL = <Icon name="ball" size={16} />, I_TROPHY = <Icon name="trophy" size={16} />;
 export function More() {
   const go = useStore((x) => x.go);
-  const items: [string, string, string][] = [['stadium', '🏟️', 'more.stadium'], ['training', '🏋️', 'more.training'], ['finance', '💰', 'more.finance'], ['staff', '🧑‍🏫', 'more.staff'], ['facilities', '🏗️', 'more.facilities'], ['store', '🛒', 'more.store'], ['career', '📈', 'more.career'],
-    ['achievements', '🏅', 'more.achievements'], ['league', '📊', 'more.table'], ['social', '💬', 'nav.social'], ['online', '🌐', 'more.online'], ['press', '🎤', 'more.press'], ['profile', '👤', 'profile.title'], ['settings', '⚙️', 'more.settings']];
-  return <Page title={t('nav.more')} nav><div className="grid3">{items.map(([id, ic, k]) => <button key={id} className="card center" style={{ margin: 0, padding: 14 }} onClick={() => go(id)}><div style={{ fontSize: 28 }}>{ic}</div><div className="sm">{t(k)}</div></button>)}</div></Page>;
+  const items: [string, string, string][] = [['stadium', 'stadium', 'more.stadium'], ['training', 'dumbbell', 'more.training'], ['finance', 'coin', 'more.finance'], ['staff', 'staff', 'more.staff'], ['facilities', 'building', 'more.facilities'], ['store', 'store', 'more.store'], ['career', 'trend', 'more.career'],
+    ['achievements', 'medal', 'more.achievements'], ['league', 'table', 'more.table'], ['social', 'chat', 'nav.social'], ['online', 'globe', 'more.online'], ['press', 'press', 'more.press'], ['profile', 'profile', 'profile.title'], ['settings', 'gear', 'more.settings']];
+  return <Page title={t('nav.more')} nav><div className="grid3">{items.map(([id, ic, k]) => <button key={id} className="card center" style={{ margin: 0, padding: 14 }} onClick={() => go(id)}><Icon name={ic} size={32} style={{ color: '#ffcb2f' }} /><div className="sm">{t(k)}</div></button>)}</div></Page>;
 }
 
 export function Stadium() {
@@ -25,7 +26,7 @@ export function Stadium() {
         <div className="row" style={{ marginTop: 8 }}><b>{s.club.stadiumName}</b><span className="sp" /><Tag>{t('stadium.stage')} {s.stadiumStage + 1}/{STADIUM_STAGES.length}</Tag></div>
         <div className="grid2 sm" style={{ margin: '8px 0' }}><div>{t('stadium.capacity')}<br /><b className="gold">{cap.toLocaleString()}</b></div><div>{t('stadium.attendance')}<br /><b>{s.lastAttendance.toLocaleString()}</b></div></div>
         <label>{t('stadium.ticket')}: {s.ticketPrice}</label><input type="range" min={5} max={80} value={s.ticketPrice} onChange={(e) => mut((x: G.Save) => { x.ticketPrice = +e.target.value; })} />
-        <button className="btn full" style={{ marginTop: 10 }} disabled={max || s.money < cost} onClick={() => { const r = mut((x: G.Save) => G.upgradeStadium(x)); notify(r.ok ? t('common.success') : t(r.err || 'common.error')); }}>{max ? t('stadium.max') : `${t('stadium.upgrade')} → ${STADIUM_STAGES[s.stadiumStage + 1].toLocaleString()} · 💰${fmt(cost)}`}</button>
+        <button className="btn full" style={{ marginTop: 10 }} disabled={max || s.money < cost} onClick={() => { const r = mut((x: G.Save) => G.upgradeStadium(x)); notify(r.ok ? t('common.success') : t(r.err || 'common.error')); }}>{max ? t('stadium.max') : `${t('stadium.upgrade')} → ${STADIUM_STAGES[s.stadiumStage + 1].toLocaleString()} · ${fmt(cost)}`}</button>
         <p className="sm mut">{t('stadium.noGuarantee')}</p></div>
     </Page>
   );
@@ -38,7 +39,7 @@ export function Finance() {
   const row = (k: string, v: number) => <div className="row sm plist" key={k}><span className="sp">{t(k)}</span><b style={{ color: v >= 0 ? 'var(--green)' : 'var(--red)' }}>{v >= 0 ? '+' : ''}{v.toLocaleString()}</b></div>;
   return (
     <Page title={t('finance.title')} back>
-      <div className="card center"><div className="sm mut">{t('finance.balance')}</div><div className="big gold">💰 {s.money.toLocaleString()}</div>{wages * 8 > s.money && <p style={{ color: 'var(--red)' }} className="sm">⚠ {t('finance.warn')}</p>}</div>
+      <div className="card center"><div className="sm mut">{t('finance.balance')}</div><div className="big gold">{I_COIN} {s.money.toLocaleString()}</div>{wages * 8 > s.money && <p style={{ color: 'var(--red)' }} className="sm"><Icon name="warn" size={13} /> {t('finance.warn')}</p>}</div>
       <div className="card"><h3>{t('finance.weekly')} ({t('finance.matchday')})</h3>{row('finance.tv', tv)}{row('finance.sponsors', sponsor)}{row('finance.tickets', Math.round(STADIUM_STAGES[s.stadiumStage] * 0.4 * s.ticketPrice))}{row('finance.wages', -wages)}{row('finance.staffWages', -staff)}{row('finance.upkeep', -upkeep)}</div>
       <p className="sm mut">{t('finance.safeguard')}</p>
     </Page>
@@ -47,11 +48,11 @@ export function Finance() {
 
 export function Staff() {
   const s = useSave(), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify);
-  return <Page title={t('staff.title')} back>{G.STAFF_ROLES.map((r) => { const l = s.staff[r] || 0; return <div className="card row" key={r}><div className="sp"><div className="bold sm">{t(`staff.${r}`)}</div><div className="gold">{'★'.repeat(l)}{'☆'.repeat(5 - l)}</div></div><button className="btn sm" disabled={l >= 5 || s.money < G.staffCost(l)} onClick={() => { const ok = mut((x: G.Save) => G.hireStaff(x, r)); notify(ok ? t('common.success') : t('common.insufficient')); }}>{l >= 5 ? 'MAX' : `${t('staff.hire')} 💰${fmt(G.staffCost(l))}`}</button></div>; })}<p className="sm mut">{t('staff.budgetWarn')}</p></Page>;
+  return <Page title={t('staff.title')} back>{G.STAFF_ROLES.map((r) => { const l = s.staff[r] || 0; return <div className="card row" key={r}><div className="sp"><div className="bold sm">{t(`staff.${r}`)}</div><Stars n={l} max={5} small /></div><button className="btn sm" disabled={l >= 5 || s.money < G.staffCost(l)} onClick={() => { const ok = mut((x: G.Save) => G.hireStaff(x, r)); notify(ok ? t('common.success') : t('common.insufficient')); }}>{l >= 5 ? 'MAX' : `${t('staff.hire')} · ${fmt(G.staffCost(l))}`}</button></div>; })}<p className="sm mut">{t('staff.budgetWarn')}</p></Page>;
 }
 export function Facilities() {
   const s = useSave(), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify);
-  return <Page title={t('facility.title')} back>{G.FACILITIES.map((f) => { const l = s.facilities[f] || 0, c = Math.round(20000 * Math.pow(1.9, l)); return <div className="card row" key={f}><div className="sp"><div className="bold sm">{t(`facility.${f}`)}</div><Bar v={l} max={10} kind="y" /></div><button className="btn sm" disabled={l >= 10 || s.money < c} onClick={() => { const ok = mut((x: G.Save) => G.upgradeFacility(x, f)); notify(ok ? t('common.success') : t('common.insufficient')); }}>{l >= 10 ? 'MAX' : `Lv${l + 1} 💰${fmt(c)}`}</button></div>; })}</Page>;
+  return <Page title={t('facility.title')} back>{G.FACILITIES.map((f) => { const l = s.facilities[f] || 0, c = Math.round(20000 * Math.pow(1.9, l)); return <div className="card row" key={f}><div className="sp"><div className="bold sm">{t(`facility.${f}`)}</div><Bar v={l} max={10} kind="y" /></div><button className="btn sm" disabled={l >= 10 || s.money < c} onClick={() => { const ok = mut((x: G.Save) => G.upgradeFacility(x, f)); notify(ok ? t('common.success') : t('common.insufficient')); }}>{l >= 10 ? 'MAX' : `Lv${l + 1} · ${fmt(c)}`}</button></div>; })}</Page>;
 }
 
 // ---- Mağaza (yer tutucu satın alma, reklam) ----
@@ -66,13 +67,13 @@ export function Store() {
       const ovr = Math.round(pk.lo + ((pk.hi - pk.lo) * (i + rng.next())) / w.length); pl = generatePlayer(rng.fork('x'), { gender: x.club.gender, ovr: Math.min(ovr, pk.hi), index: 100 + (Date.now() % 4000) }); pl.id = `PK${Date.now()}`; pl.contract.salary = 40; x.players.push(pl); });
     setGot(pl);
   };
-  const ad = () => { if (s.adsDay === today && s.adsToday >= 5) return notify(t('store.adLimit')); mut((x: G.Save) => { if (x.adsDay !== today) { x.adsDay = today; x.adsToday = 0; } x.adsToday++; x.diamonds += 5; }); notify('+5 💎 (test)'); };
+  const ad = () => { if (s.adsDay === today && s.adsToday >= 5) return notify(t('store.adLimit')); mut((x: G.Save) => { if (x.adsDay !== today) { x.adsDay = today; x.adsToday = 0; } x.adsToday++; x.diamonds += 5; }); notify('+5 (test)'); };
   return (
     <Page title={t('store.title')} back>
       <div className="card"><p className="sm" style={{ color: 'var(--gold)' }}>{t('store.demoNote')}</p><p className="sm mut">{t('store.noPayToWin')}</p></div>
-      <div className="card"><h3>{t('store.ads')}</h3><button className="btn full" onClick={ad}>📺 {t('store.adReward')} · {t('store.adLimit')} 5</button><p className="sm mut">{t('store.adNoMatch')}</p></div>
-      <div className="card"><h3>{t('store.packs')}</h3>{PACKS.map((pk) => <div key={pk.id} className="plist"><div className="sp"><div className="bold">{t(`store.pack.${pk.id}`)}</div><div className="sm mut">{t('store.odds')}: {Object.entries(pk.odds).map(([k, v]) => `${k.split('/')[getLang() === 'tr' ? 0 : 1]} %${v}`).join(' · ')}</div></div><button className="btn sm" onClick={() => open(pk)}>💎{pk.cost}</button></div>)}</div>
-      <div className="card"><h3>{t('store.iap')}</h3>{['💎 100', '💎 550', t('store.removeAds'), t('store.seasonPass')].map((x) => <div key={x} className="plist"><span className="sp">{x}</span><button className="btn sm sec" disabled>{t('common.needsServer')}</button></div>)}</div>
+      <div className="card"><h3>{t('store.ads')}</h3><button className="btn full" onClick={ad}>{I_AD} {t('store.adReward')} · {t('store.adLimit')} 5</button><p className="sm mut">{t('store.adNoMatch')}</p></div>
+      <div className="card"><h3>{t('store.packs')}</h3>{PACKS.map((pk) => <div key={pk.id} className="plist"><div className="sp"><div className="bold">{t(`store.pack.${pk.id}`)}</div><div className="sm mut">{t('store.odds')}: {Object.entries(pk.odds).map(([k, v]) => `${k.split('/')[getLang() === 'tr' ? 0 : 1]} %${v}`).join(' · ')}</div></div><button className="btn sm" onClick={() => open(pk)}>{I_GEM}{pk.cost}</button></div>)}</div>
+      <div className="card"><h3>{t('store.iap')}</h3>{['100', '550', t('store.removeAds'), t('store.seasonPass')].map((x) => <div key={x} className="plist"><span className="sp">{x}</span><button className="btn sm sec" disabled>{t('common.needsServer')}</button></div>)}</div>
       {got && <PlayerDetail p={got} onClose={() => setGot(null)} />}
     </Page>
   );
@@ -80,7 +81,7 @@ export function Store() {
 
 export function Career() {
   const s = useSave(); const st = s.stats;
-  return <Page title={t('career.title')} back><div className="card"><h3>{t('career.start')}</h3><div className="grid3 center sm"><span>{t('profile.total')}<br /><b>{st.played}</b></span><span>{t('profile.wins')}<br /><b>{st.won}</b></span><span>{t('profile.draws')}<br /><b>{st.drawn}</b></span><span>{t('profile.losses')}<br /><b>{st.lost}</b></span><span>⚽<br /><b>{st.gf}-{st.ga}</b></span><span>🏆<br /><b>{s.titles}</b></span></div></div>
+  return <Page title={t('career.title')} back><div className="card"><h3>{t('career.start')}</h3><div className="grid3 center sm"><span>{t('profile.total')}<br /><b>{st.played}</b></span><span>{t('profile.wins')}<br /><b>{st.won}</b></span><span>{t('profile.draws')}<br /><b>{st.drawn}</b></span><span>{t('profile.losses')}<br /><b>{st.lost}</b></span><span>{I_BALL}<br /><b>{st.gf}-{st.ga}</b></span><span>{I_TROPHY}<br /><b>{s.titles}</b></span></div></div>
     <div className="card"><h3>{t('career.goals')}</h3><p className="sm">• {t('league.up')}</p><p className="sm">• {t('mission.top5')}</p><p className="sm">• {t('stadium.title')}: {STADIUM_STAGES[s.stadiumStage].toLocaleString()}</p></div><p className="sm mut">{t('career.noEnd')} {t('career.bots')}</p></Page>;
 }
 
@@ -88,7 +89,7 @@ const ACH = [{ id: 'firstWin', k: 'ach.firstWin', f: (s: G.Save) => s.stats.won,
   { id: 'm1000', k: 'ach.matches1000', f: (s: G.Save) => s.stats.played, g: 1000 }, { id: 'tm', k: 'ach.transferMaster', f: (s: G.Save) => s.stats.bought, g: 20 }, { id: 'st100k', k: 'ach.stadium100k', f: (s: G.Save) => s.stadiumStage + 1, g: 9 }, { id: 'team90', k: 'ach.team90', f: (s: G.Save) => Math.round(G.setupPower(G.mySetup(s)).effective), g: 90 }];
 export function Achievements() {
   const s = useSave(), mut = useStore((x) => x.mutate);
-  return <Page title={t('ach.title')} back>{ACH.map((a) => { const v = Math.min(a.f(s), a.g), done = v >= a.g, got = s.claimed.includes('A' + a.id); return <div className="card row" key={a.id}><div className="sp"><div className="bold sm">{t(a.k)}</div><Bar v={v} max={a.g} kind="g" /><div className="sm mut">{v}/{a.g}</div></div><button className="btn sm" disabled={!done || got} onClick={() => mut((x: G.Save) => { x.claimed.push('A' + a.id); x.diamonds += 10; G.addXp(x, 50); })}>{got ? t('ach.claimed') : done ? '+10💎' : t('ach.locked')}</button></div>; })}</Page>;
+  return <Page title={t('ach.title')} back>{ACH.map((a) => { const v = Math.min(a.f(s), a.g), done = v >= a.g, got = s.claimed.includes('A' + a.id); return <div className="card row" key={a.id}><div className="sp"><div className="bold sm">{t(a.k)}</div><Bar v={v} max={a.g} kind="g" /><div className="sm mut">{v}/{a.g}</div></div><button className="btn sm" disabled={!done || got} onClick={() => mut((x: G.Save) => { x.claimed.push('A' + a.id); x.diamonds += 10; G.addXp(x, 50); })}>{got ? t('ach.claimed') : done ? '+10' : t('ach.locked')}</button></div>; })}</Page>;
 }
 
 export function Press() {

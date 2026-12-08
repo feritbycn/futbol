@@ -1,9 +1,11 @@
 import React, { useEffect, useRef } from 'react';
-import { Player, cardTier, emblemSvg, jerseySvg, STAR_LABEL_KEYS } from '@fi/shared';
-import { t, fmt } from '../i18n';
+import { emblemSvg, jerseySvg, xpForNextLevel } from '@fi/shared';
+import { t, fmt, getLang } from '../i18n';
 import { useStore } from '../game/store';
+import { Icon } from './icons';
+import { asset, PlayerCard, Stars, Flag, StatusIcons, LargeCard, CardDefs, wrongPos } from './card';
+export { asset, PlayerCard, Stars, Flag, StatusIcons, LargeCard, CardDefs, wrongPos, Icon };
 
-export const asset = (p: string) => `./assets/${p}`;
 export const Emblem = ({ club, size = 40 }: { club: { colors: [string, string]; emblem: { shape: number; icon: number; pattern: number } }; size?: number }) => (
   <span style={{ display: 'inline-block', width: size, height: size, flex: 'none' }} dangerouslySetInnerHTML={{ __html: emblemSvg({ ...club.emblem, c1: club.colors[0], c2: club.colors[1], size }) }} />
 );
@@ -13,46 +15,54 @@ export const Jersey = ({ c1, c2, pattern = 0, num, size = 56 }: { c1: string; c2
 export function Bar({ v, max = 100, kind = '' }: { v: number; max?: number; kind?: string }) {
   return <div className={`bar ${kind}`}><i style={{ width: `${Math.max(0, Math.min(100, (v / max) * 100))}%` }} /></div>;
 }
-export function PlayerCard({ p, small, onClick, bad, pos }: { p: Player; small?: boolean; onClick?: () => void; bad?: boolean; pos?: string }) {
-  const tier = cardTier(p.ovr, p.gender), cb = useStore((s) => s.save?.settings.colorblind);
-  const pal = tier.palette;
-  return (
-    <div className={`pcard ${small ? 'sm' : ''} ${bad ? 'bad' : ''}`} onClick={onClick}
-      style={{ borderColor: pal.frame, background: `linear-gradient(160deg,${pal.bg1},${pal.bg2})`, color: pal.text }}>
-      <div className="pt" style={{ backgroundImage: `url(${asset(`player-portraits/${p.portrait}.webp`)})` }} />
-      <div className="ov" style={{ color: pal.accent }}>{p.ovr}</div>
-      <div className="ps">{t(`pos.${pos || p.position}`)}</div>
-      {cb && <div className="sym">{tier.symbol}</div>}
-      <div className="st">{'★'.repeat(Math.min(p.stars, 7))}</div>
-      <div className="nm">{p.name.split(' ').slice(-1)[0]}</div>
-    </div>
-  );
-}
 export const Tag = ({ c, children }: { c?: 'r' | 'g' | 'y'; children: React.ReactNode }) => <span className={`tag ${c || ''}`}>{children}</span>;
 export function Modal({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
-  return <div className="modal" onClick={onClose}><div onClick={(e) => e.stopPropagation()}>{children}</div></div>;
+  return <div className="modal" onClick={onClose}><div className="sheet" onClick={(e) => e.stopPropagation()}>{children}</div></div>;
 }
-export function TopBar({ title, back, right }: { title: string; back?: boolean; right?: React.ReactNode }) {
-  const s = useStore((x) => x.save), goBack = useStore((x) => x.back);
+export const money = (n: number) => (Math.abs(n) >= 10_000_000 ? fmt(n) : Math.round(n).toLocaleString(getLang() === 'tr' ? 'tr-TR' : undefined));
+
+export function Capsule({ icon, value, onPlus, kind }: { icon: string; value: string; onPlus?: () => void; kind: 'gold' | 'gem' }) {
+  return <div className={`cap ${kind}`}><Icon name={icon} size={18} /><b>{value}</b>{onPlus && <button aria-label="+" onClick={onPlus}><Icon name="plus" size={13} /></button>}</div>;
+}
+export function ProfileBar() {
+  const s = useStore((x) => x.save), go = useStore((x) => x.go);
+  if (!s) return null;
+  const need = xpForNextLevel(s.managerLevel);
   return (
-    <div className="top">
-      {back && <button className="btn sec sm" onClick={goBack}>‹</button>}
-      <h1>{title}</h1>
-      {right}
-      {s && <><span className="chip gold">💰 {fmt(s.money)}</span><span className="chip">💎 {s.diamonds}</span></>}
+    <div className="pbar">
+      <button className="pb-club" onClick={() => go('profile')}><Emblem club={s.club} size={44} />
+        <span className="pb-id"><b>{s.club.name}</b><small>{s.username} · Lv. {s.managerLevel}</small><span className="xp"><i style={{ width: `${Math.min(100, (s.xp / need) * 100)}%` }} /></span></span></button>
+      <Capsule kind="gold" icon="coin" value={money(s.money)} onPlus={() => go('store')} />
+      <Capsule kind="gem" icon="gem" value={s.diamonds.toLocaleString()} onPlus={() => go('store')} />
     </div>
   );
 }
-export const TABS: [string, string, string][] = [['home', '🏠', 'nav.home'], ['team', '👥', 'nav.team'], ['transfer', '🔁', 'nav.transfer'], ['matches', '⚽', 'nav.matches'], ['ranking', '🏆', 'nav.ranking'], ['clan', '🛡️', 'nav.clan'], ['more', '⋯', 'nav.more']];
+export function TopBar({ title, back, right, sub, banner }: { title: string; back?: boolean; right?: React.ReactNode; sub?: string; banner?: string }) {
+  const goBack = useStore((x) => x.back), go = useStore((x) => x.go), n = useStore((x) => x.notifCount);
+  return (
+    <>
+      <ProfileBar />
+      <div className={`thead ${banner || ''}`}>
+        {back && <button className="rbtn" onClick={goBack} aria-label="back"><Icon name="back" size={18} /></button>}
+        <div className="tt"><h1>{title}</h1>{sub && <p>{sub}</p>}</div>
+        {right}
+        <button className="rbtn" onClick={() => go('notifications')} aria-label="notifications"><Icon name="bell" size={18} />{n > 0 && <i className="dot">{n > 9 ? '9+' : n}</i>}</button>
+        <button className="rbtn" onClick={() => go('settings')} aria-label="settings"><Icon name="gear" size={18} /></button>
+      </div>
+    </>
+  );
+}
+export const TABS: [string, string, string][] = [['home', 'home', 'nav.home'], ['team', 'team', 'nav.team'], ['transfer', 'cart', 'nav.transfer'], ['matches', 'ball', 'nav.matches'], ['ranking', 'trophy', 'nav.ranking'], ['clan', 'shield', 'nav.clan']];
 export function Nav() {
   const sc = useStore((s) => s.screen), root = useStore((s) => s.root);
-  return <div className="nav">{TABS.map(([id, ic, k]) => <button key={id} className={sc === id ? 'on' : ''} onClick={() => root(id)}><span className="i">{ic}</span>{t(k)}</button>)}</div>;
+  const items = [...TABS, ['more', 'more', 'nav.more'] as [string, string, string]];
+  return (
+    <nav className="nav">{items.map(([id, ic, k]) => <button key={id} className={sc === id ? 'on' : ''} onClick={() => root(id)}><span className="ni"><Icon name={ic} size={22} /></span><span className="nl">{t(k)}</span></button>)}</nav>
+  );
 }
 export const posColor = (g: string) => ({ GK: '#e0a62d', DEF: '#3b82f6', MID: '#2ecc71', ATT: '#e74c3c' }[g] || '#999');
 export const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(Math.max(0, 7 - n));
-export const starLabel = (n: number) => t(STAR_LABEL_KEYS[n]);
 
-/** Isı haritası (12x8). Sayılar motor olaylarından gelir. */
 export function HeatMap({ data, cols = 12, rows = 8, w = 300 }: { data: number[]; cols?: number; rows?: number; w?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -63,6 +73,6 @@ export function HeatMap({ data, cols = 12, rows = 8, w = 300 }: { data: number[]
     g.strokeStyle = '#fff6'; g.lineWidth = 1; g.strokeRect(1, 1, w - 2, h - 2); g.beginPath(); g.moveTo(w / 2, 0); g.lineTo(w / 2, h); g.stroke(); g.beginPath(); g.arc(w / 2, h / 2, h * 0.14, 0, 7); g.stroke();
     g.strokeRect(1, h * 0.25, w * 0.15, h * 0.5); g.strokeRect(w * 0.85 - 1, h * 0.25, w * 0.15, h * 0.5);
   }, [data, cols, rows, w]);
-  return <canvas ref={ref} className="pitch" style={{ width: '100%' }} />;
+  return <canvas ref={ref} className="pitch2d" style={{ width: '100%' }} />;
 }
 export { t, fmt };
