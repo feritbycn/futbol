@@ -191,3 +191,15 @@ button.pick:not(:disabled):active{background:linear-gradient(180deg,#ffe27a,#d9a
 .cpn-i{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:800;background:#16307a;color:#bcd0ff;flex:none}.cpn-i.won{background:#12482c;color:#5ff0a0}.cpn-i.lost{background:#4a1616;color:#ff8c8c}
 .cpn-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cpn-p{background:#0a1a52;border:1px solid #2f6bff;border-radius:8px;padding:1px 8px;font-weight:800}.cpn-o{color:#ffcb2f;min-width:38px;text-align:right}
 .cpn-f{padding:6px 14px;font-size:10px;color:#6f84bd}
+/* Yeni ana sayfa + Kulüp Merkezi */
+.hero{border-radius:18px;overflow:hidden;margin-bottom:10px;border:1px solid #2a4fb8;background-color:#050b22;box-shadow:0 8px 28px #0007}
+.hero-top{display:flex;align-items:center;gap:10px;padding:10px 12px;background:linear-gradient(180deg,#050b22cc,transparent)}.hero-top .sp>div.bar,.hero-top .bar{margin-top:3px}
+.hero-body{padding:70px 14px 14px}.hero-body .btn{margin-top:10px}
+.hstats{margin-bottom:6px}.hstats .kpi{text-align:center}.hstats .kpi b{font-size:20px}
+h4.sec{margin:12px 2px 6px;font-size:13px;color:#e8c14a;letter-spacing:.05em}
+.quick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:6px}.quick button{display:flex;flex-direction:column;align-items:center;gap:5px;padding:11px 4px;border-radius:14px;border:1px solid #23499c;background:linear-gradient(180deg,#0f2566,#08153f);color:#cfe0ff;font-size:11px;font-weight:700;cursor:pointer}.quick button svg{color:#7fb0ff}
+.tl{padding:4px 12px}.trow2{display:flex;align-items:center;gap:12px;width:100%;padding:11px 0;background:none;border:0;border-bottom:1px solid #12285e;color:inherit;text-align:start;cursor:pointer}.trow2:last-child{border-bottom:0}.trow2 b{display:block;font-size:14px}.trow2 small{display:block;color:#8da2d8;font-size:12px}.trow2>svg{color:#7fb0ff;flex:none}.trow2>i{font-style:normal;color:#5d77b8;font-size:20px}.trow2>span{font-weight:800}
+.csearch{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:14px;background:#0c1b4a;border:1px solid #23499c;margin-bottom:10px;color:#8da2d8}.csearch input{flex:1;background:none;border:0;outline:0;color:#fff;font-size:14px}
+.ccats{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ccat{padding:0;border-radius:16px;overflow:hidden;border:1px solid #23499c;background:#0b1740;color:#fff;text-align:start;cursor:pointer}
+.cart{height:92px;display:grid;place-items:center;background-size:cover;background-position:center;color:#ffffffd9}.cart svg{filter:drop-shadow(0 2px 8px #0009)}
+.cmeta{padding:8px 10px 10px;min-height:58px}.cmeta b{display:flex;align-items:center;gap:5px;font-size:13px}.cmeta small{display:block;color:#8da2d8;font-size:11px;margin-top:2px}

@@ -4,10 +4,10 @@ import { Player, FORMATIONS, getFormation, OUTFIELD_ATTRS, GK_ATTRS, TRAININGS, 
 import { t, fmt, getLang, tCount } from '../i18n';
 import { useStore } from '../game/store';
 import * as G from '../game/state';
-import { Bar, Emblem, Modal, Tag, TopBar, Nav, Jersey, HeatMap, Icon, PlayerCard, LargeCard, Stars, Flag, money, wrongPos } from '../ui/common';
+import { Bar, Emblem, Modal, Tag, TopBar, Nav, Jersey, HeatMap, Icon, PlayerCard, LargeCard, Stars, Flag, money, wrongPos, asset } from '../ui/common';
 import { SkillBadge } from '../ui/icons';
 import * as C from '../game/club';
-import { SAT_COLORS, SAT_ICONS, satLevel, clubCfg } from '@fi/shared';
+import { SAT_COLORS, satLevel, clubCfg, repClass } from '@fi/shared';
 import { NewsList } from './club';
 
 export const Page = ({ title, back, children, nav = false, right, sub, banner }: { title: string; back?: boolean; children: React.ReactNode; nav?: boolean; right?: React.ReactNode; sub?: string; banner?: string }) => (
@@ -28,32 +28,25 @@ export function Home() {
   const last = s.history[0];
   return (
     <Page title={s.club.name} nav right={<span className="badge-demo">{t('home.demoBadge')}</span>}>
-      <div className="card">
-        <div className="row"><Emblem club={s.club} size={56} />
-          <div className="sp"><div className="bold">{s.username}</div><div className="sm mut">{t('xp.level')} {s.managerLevel}</div><Bar v={s.xp} max={need} kind="y" /></div>
-          <div className="center"><div className="big gold">{pw.effective}</div><div className="sm mut">{t('home.power')}</div></div></div>
-        <div className="grid3" style={{ marginTop: 10 }}>
-          <div className="center"><div className="sm mut">{t('home.chemistry')}</div><Bar v={s.chemistry} kind="g" /></div>
-          <div className="center"><div className="sm mut">{t('home.morale')}</div><Bar v={s.morale} kind="y" /></div>
-          <div className="center"><div className="sm mut">{t('home.rank')}</div><b>{G.myRank(s)}.</b></div>
+      <div className="hero" style={{ backgroundImage: `linear-gradient(180deg,rgba(4,10,30,.05) 0%,rgba(5,11,34,.7) 40%,#050b22 75%),url(${asset('stadium-assets/stadium_8_90000.webp')})`, backgroundSize: 'cover', backgroundPosition: 'center top' }}>
+        <div className="hero-top"><Emblem club={s.club} size={44} /><div className="sp"><b>{s.username}</b><div className="sm mut">{t('xp.level')} {s.managerLevel}</div><Bar v={s.xp} max={need} kind="y" /></div></div>
+        <div className="hero-body">
+          <small className="gold">{t('home.nextMatch').toUpperCase()}</small><small className="mut" style={{ float: 'right' }}>{t('home.season')} {s.season} · {t('home.week')} {Math.min(s.round, G.totalRounds(s))}</small>
+          {over ? <div style={{ marginTop: 10 }}><p>{t('league.seasonEnd')}</p><button className="btn full" onClick={() => go('seasonEnd')}>{t('league.newSeason')}</button></div> : opp && f && (<>
+            <div className="row" style={{ justifyContent: 'space-around', margin: '12px 0 4px' }}>
+              <div className="center"><Emblem club={f.home === G.MY_ID ? s.club : opp} size={54} /><div className="sm bold">{f.home === G.MY_ID ? s.club.short : opp.short}</div><small className="mut">{t('home.power')} {f.home === G.MY_ID ? pw.effective : oppPw?.effective}</small></div>
+              <div className="center"><b className="big">VS</b><div><Tag>{f.home === G.MY_ID ? t('match.home') : t('match.away')}</Tag></div></div>
+              <div className="center"><Emblem club={f.home === G.MY_ID ? opp : s.club} size={54} /><div className="sm bold">{f.home === G.MY_ID ? opp.short : s.club.short}</div><small className="mut">{t('home.power')} {f.home === G.MY_ID ? oppPw?.effective : pw.effective}</small></div>
+            </div>
+            <button className="btn full" onClick={() => go('prematch')}>{t('home.prepare')} ›</button></>)}
         </div>
       </div>
-      <div className="card">
-        <h3>{t('home.nextMatch')} · {t('home.season')} {s.season} / {t('home.week')} {Math.min(s.round, G.totalRounds(s))}</h3>
-        {over ? <div><p>{t('league.seasonEnd')}</p><button className="btn full" onClick={() => go('seasonEnd')}>{t('league.newSeason')}</button></div> : opp && f && (
-          <>
-            <div className="row" style={{ justifyContent: 'space-around' }}>
-              <div className="center"><Emblem club={f.home === G.MY_ID ? s.club : opp} size={52} /><div className="sm">{f.home === G.MY_ID ? s.club.short : opp.short}</div></div>
-              <div className="center"><div className="big">VS</div><Tag>{f.home === G.MY_ID ? t('match.home') : t('match.away')}</Tag></div>
-              <div className="center"><Emblem club={f.home === G.MY_ID ? opp : s.club} size={52} /><div className="sm">{f.home === G.MY_ID ? opp.short : s.club.short}</div></div>
-            </div>
-            <div className="grid2 sm mut center" style={{ margin: '8px 0' }}><span>{t('home.power')}: <b className="gold">{pw.effective}</b></span><span>{t('home.opponentPower')}: <b>{oppPw?.effective}</b></span></div>
-            <button className="btn full" onClick={() => go('prematch')}><Icon name="ball" size={18} /> {t('home.playMatch')}</button>
-          </>)}
-      </div>
+      <div className="grid3 hstats"><div className="kpi"><b className="gold">{pw.effective}</b><small>{t('home.power')}</small></div><div className="kpi"><b>{G.myRank(s)}.</b><small>{t('home.rank')}</small></div><div className="kpi"><b>%{Math.round(s.morale)}</b><small>{t('home.morale')}</small></div></div>
+      <h4 className="sec">{t('home.quick')}</h4>
+      <div className="quick">{([['team', 'team', 'nav.team'], ['training', 'dumbbell', 'more.training'], ['transfer', 'swap', 'nav.transfer'], ['tickets', 'ticket', 'menu.tickets']] as const).map(([id, ic, k]) => <button key={id} onClick={() => go(id)}><Icon name={ic} size={22} /><span>{t(k)}</span></button>)}</div>
+      <h4 className="sec">{t('home.today')}</h4>
+      <TodayList />
       {last && <div className="card"><h3>{t('home.lastResult')}</h3><div className="row"><b>{G.clubDef(s, last.opp).short}</b><span className="sp" /><span className="big">{last.gf} - {last.ga}</span><span className="sp" /><Tag c={last.gf > last.ga ? 'g' : last.gf < last.ga ? 'r' : 'y'}>{t(last.gf > last.ga ? 'result.win' : last.gf < last.ga ? 'result.loss' : 'result.draw')}</Tag></div></div>}
-      <div className="card"><h3>{t('home.injured')}</h3>{hurt.length ? hurt.map((p) => <div className="row sm" key={p.id}><span>{p.name}</span><span className="sp" />{p.injury ? <Tag c="r"><Icon name="injury" size={11} /> {p.injury.matchesLeft}</Tag> : <Tag c="y"><Icon name="redcard" size={11} /> {p.suspension}</Tag>}</div>) : <span className="mut sm">{t('home.noInjuries')}</span>}</div>
-      <ClubSummary />
       <Assistant />
       <div className="card"><h3>{t('home.tasks')}</h3><Missions /></div>
     </Page>
@@ -385,13 +378,16 @@ export function Training() {
   );
 }
 
-function ClubSummary() {
+function TodayList() {
   const s = useSave(), go = useStore((x) => x.go), e = C.ensureEco(s); C.ensureSales(s);
-  const nh = C.nextHome(s), fc = nh ? C.ticketForecast(s, nh) : null, lv = satLevel(e.sat), act = e.sponsors.active.filter((a) => a.seasonsLeft > 0);
-  const tile = (icon: string, label: string, val: React.ReactNode, to: string, col?: string) => <button className="kpi" style={{ textAlign: 'start', cursor: 'pointer' }} onClick={() => go(to)}><small><Icon name={icon} size={12} /> {label}</small><b style={col ? { color: col } : undefined}>{val}</b></button>;
-  return <div className="card"><h3>{t('home.club')}</h3><div className="kgrid">
-    {tile('crowd', t('fans.total'), e.fans.toLocaleString(), 'fans')}{tile(SAT_ICONS[lv], t('fans.satisfaction'), Math.round(e.sat), 'fans', SAT_COLORS[lv])}{tile('badge', t('menu.rep'), Math.round(e.rep), 'reputation')}
-    {tile('ticket', t('home.occ'), fc ? `%${Math.round(fc.occ * 100)}` : '-', 'tickets')}{tile('coin', t('home.matchIncome'), fc ? fc.revenue.toLocaleString() : '-', 'tickets')}{tile('handshake', t('home.sponsors'), act.length, 'sponsors')}
-    {tile('news', t('menu.news'), e.news.length, 'news')}{tile('skx', 'SkorX', `${C.skxLeft(s)}/${clubCfg().skorx.daily}`, 'skorx', '#ffcb2f')}</div>
-    {e.news[0] && <div style={{ marginTop: 8 }}><NewsList limit={1} /></div>}</div>;
+  const nh = C.nextHome(s), fc = nh ? C.ticketForecast(s, nh) : null, lv = satLevel(e.sat), hurt = s.players.filter((p) => p.injury || p.suspension > 0).length;
+  const row = (icon: string, title: string, sub: string, val: React.ReactNode, to: string, col?: string) => <button className="trow2" onClick={() => go(to)}><Icon name={icon} size={20} style={col ? { color: col } : undefined} /><div className="sp"><b>{title}</b><small>{sub}</small></div><span style={col ? { color: col } : undefined}>{val}</span><i>›</i></button>;
+  return <div className="card tl">
+    {row('crowd', t('fans.title'), `${e.fans.toLocaleString()} ${t('home.fansUnit')}`, `%${Math.round(e.sat)}`, 'fans', SAT_COLORS[lv])}
+    {row('ticket', t('home.tickets'), t('home.occSub'), fc ? `%${Math.round(fc.occ * 100)}` : '-', 'tickets')}
+    {row('badge', t('menu.rep'), t(`rep.${repClass(e.rep)}`), Math.round(e.rep), 'reputation')}
+    {row('handshake', t('home.sponsors'), t('home.sponsorSub'), e.sponsors.active.filter((a) => a.seasonsLeft > 0).length, 'sponsors')}
+    {row('skx', 'SkorX', t('home.skxSub'), `${C.skxLeft(s)}/${clubCfg().skorx.daily}`, 'skorx', '#ffcb2f')}
+    {row('heartFill', t('home.squadStatus'), hurt ? t('assistant.injured', { n: hurt }) : t('home.noInjury'), hurt ? hurt : '✓', 'team', hurt ? '#ff7a3d' : '#34d27a')}
+    {e.news[0] && <div style={{ padding: '4px 0 0' }}><NewsList limit={1} /></div>}</div>;
 }

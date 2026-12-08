@@ -11,9 +11,10 @@ import { More, Stadium, Finance, Staff, Facilities, Store, Career, Achievements,
 
 import { Fans, TicketsScreen, StadiumBiz, ClubShop, Sponsors, Reputation, NewsCenter, FinanceCenter } from './screens/club';
 import { SkorX } from './screens/skorx';
+import { Center } from './screens/center';
 const SCREENS: Record<string, React.ComponentType> = {
   splash: Splash, lang: LangSelect, auth: Auth, club: ClubCreate, home: Home, team: Team, tactics: Tactics_, league: League, transfer: Transfer, training: Training,
-  prematch: PreMatch, live: Live, report: Report, seasonEnd: SeasonEnd, matches: Matches, more: More, stadium: Stadium, finance: FinanceCenter, staff: Staff, facilities: Facilities,
+  prematch: PreMatch, live: Live, report: Report, seasonEnd: SeasonEnd, matches: Matches, more: Center, center: Center, stadium: Stadium, finance: FinanceCenter, staff: Staff, facilities: Facilities,
   store: Store, career: Career, achievements: Achievements, press: Press, profile: Profile, clan: Clan, social: Social, ranking: Ranking, online: Online, settings: Settings, roster: Roster, bench: Bench, picker: Picker, kits: Kits, formations: Formations, skills: Skills, development: Development, notifications: Notifications, fans: Fans, tickets: TicketsScreen, bizs: StadiumBiz, shop: ClubShop, sponsors: Sponsors, reputation: Reputation, news: NewsCenter,  skorx: SkorX,
 };
 export function App() {

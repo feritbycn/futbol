@@ -52,12 +52,12 @@ export function TopBar({ title, back, right, sub, banner }: { title: string; bac
     </>
   );
 }
-export const TABS: [string, string, string][] = [['home', 'home', 'nav.home'], ['team', 'team', 'nav.team'], ['transfer', 'cart', 'nav.transfer'], ['matches', 'ball', 'nav.matches'], ['ranking', 'trophy', 'nav.ranking'], ['clan', 'shield', 'nav.clan']];
+export const TABS: [string, string, string][] = [['home', 'home', 'nav.home'], ['team', 'team', 'nav.team'], ['matches', 'ball', 'nav.matches'], ['clan', 'shield', 'nav.clan']];
 export function Nav() {
   const sc = useStore((s) => s.screen), root = useStore((s) => s.root);
-  const items = [...TABS, ['more', 'more', 'nav.more'] as [string, string, string]];
+  const items = [...TABS, ['center', 'grid', 'nav.center'] as [string, string, string]];
   return (
-    <nav className="nav">{items.map(([id, ic, k]) => <button key={id} className={sc === id ? 'on' : ''} onClick={() => root(id)}><span className="ni"><Icon name={ic} size={22} /></span><span className="nl">{t(k)}</span></button>)}</nav>
+    <nav className="nav">{items.map(([id, ic, k]) => <button key={id} className={sc === id || (id === 'center' && sc === 'more') ? 'on' : ''} onClick={() => root(id)}><span className="ni"><Icon name={ic} size={22} /></span><span className="nl">{t(k)}</span></button>)}</nav>
   );
 }
 export const posColor = (g: string) => ({ GK: '#e0a62d', DEF: '#3b82f6', MID: '#2ecc71', ATT: '#e74c3c' }[g] || '#999');
