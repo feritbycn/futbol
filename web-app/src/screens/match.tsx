@@ -4,6 +4,7 @@ import { Tactics, getFormation } from '@fi/shared';
 import { t, tv, tCount, getLang } from '../i18n';
 import { useStore } from '../game/store';
 import * as G from '../game/state';
+import { playEvent, setSfxEnabled, unlockSfx } from '../ui/sfx';
 import { Bar, Emblem, HeatMap, Modal, Nav, Tag, TopBar, Icon } from '../ui/common';
 const EvIcon = ({ t }: { t: string }) => { const m: Record<string, string> = { goal: 'ball', yellow: 'warn', red: 'redcard', secondYellow: 'redcard', injury: 'injury', sub: 'swap' }; return m[t] ? <Icon name={m[t]} size={13} style={{ marginInlineEnd: 5, color: t === 'yellow' ? '#ffd24a' : t === 'goal' ? '#fff' : undefined }} /> : null; };
 import { Page, TacticsPanel } from './main';
@@ -22,7 +23,7 @@ export function PreMatch() {
         <div className="seg">{(['auto', 'mixed', 'manual'] as const).map((m) => <button key={m} className={s.mode === m ? 'on' : ''} onClick={() => mut((x: G.Save) => { x.mode = m; })}>{t(`match.${m}`)}</button>)}</div><p className="sm mut">{t(`match.${s.mode}Desc`)}</p>
         <h3>{t('match.watch.summary').split('(')[0] && t('league.speed') && t('match.speed')}</h3>
         <div className="seg" style={{ flexDirection: 'column' }}>{(['fast', 'summary', 'normal', 'detailed'] as const).map((m) => <button key={m} className={s.watch === m ? 'on' : ''} onClick={() => mut((x: G.Save) => { x.watch = m; })}>{t(`match.watch.${m}`)}</button>)}</div></div>
-      <button className="btn full" onClick={() => go('live', { fixtureId: f.id })}>▶ {t('match.start')}</button>
+      <button className="btn full" onClick={() => { unlockSfx(); go('live', { fixtureId: f.id }); }}><Icon name="ball" size={16} /> {t('match.start')}</button>
       <button className="btn sec full" style={{ marginTop: 8 }} onClick={() => go('team')}>{t('nav.team')}</button>
     </Page>
   );
@@ -54,7 +55,7 @@ export function Live() {
     mutate((x: G.Save) => { const f = x.fixtures.find((q) => q.id === fx.id)!; return G.finishMyMatch(x, f, res); });
     go('report', { result: res, cfg, mySide });
   };
-  const pushEvents = (evs: MatchEvent[]) => { if (evs.length) setEvents((e) => [...evs.filter((x) => commentary(x, home.name, away.name)), ...e].slice(0, 60)); };
+  const pushEvents = (evs: MatchEvent[]) => { if (evs.length) { setSfxEnabled(!!save.settings.sound); const order = ['fulltime', 'halftime', 'red', 'secondYellow', 'goal', 'penaltyScored', 'penaltyAwarded', 'yellow', 'injury', 'offside', 'foul', 'kickoff', 'penaltySaved', 'penaltyMissed', 'post', 'bigChance']; const top = order.find((k) => evs.some((e) => e.type === k)); if (top) playEvent(top); } if (evs.length) setEvents((e) => [...evs.filter((x) => commentary(x, home.name, away.name)), ...e].slice(0, 60)); };
   useEffect(() => {
     if (save.watch === 'fast') { const r = engine.runToEnd(); setEvents([...r.events].reverse().filter((x) => commentary(x, home.name, away.name)).slice(0, 60)); finish(); return; }
     let raf = 0; const tps = SPEED[save.watch] || 4;
