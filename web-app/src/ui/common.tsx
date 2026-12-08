@@ -31,7 +31,7 @@ export function ProfileBar() {
   return (
     <div className="pbar">
       <button className="pb-club" onClick={() => go('profile')}><Emblem club={s.club} size={44} />
-        <span className="pb-id"><b>{s.club.name}</b><small>{s.username} · Lv. {s.managerLevel}</small><span className="xp"><i style={{ width: `${Math.min(100, (s.xp / need) * 100)}%` }} /></span></span></button>
+        <span className="pb-id"><b>{s.club.name}</b><small><UserName name={s.username} crest={s.clanCrest} size={14} /> · Lv. {s.managerLevel}</small><span className="xp"><i style={{ width: `${Math.min(100, (s.xp / need) * 100)}%` }} /></span></span></button>
       <Capsule kind="gold" icon="coin" value={money(s.money)} onPlus={() => go('store')} />
       <Capsule kind="gem" icon="gem" value={s.diamonds.toLocaleString()} onPlus={() => go('store')} />
     </div>
@@ -76,3 +76,11 @@ export function HeatMap({ data, cols = 12, rows = 8, w = 300 }: { data: number[]
   return <canvas ref={ref} className="pitch2d" style={{ width: '100%' }} />;
 }
 export { t, fmt };
+
+export const CLAN_CRESTS: [string, string][] = [['01', 'Yıldız'], ['02', 'Aslan'], ['03', 'Kartal'], ['04', 'Kale'], ['05', 'Futbol'], ['06', 'Şimşek'], ['07', 'Kurt'], ['08', 'Boğa'], ['09', 'Yelkenli'], ['10', 'Dağ'], ['11', 'Anka'], ['12', 'Çapa'], ['13', 'Ejderha'], ['14', 'Şahin'], ['15', 'Tac'], ['16', 'Zirve'], ['17', 'Hisar'], ['18', 'Pusula'], ['19', 'Geometrik'], ['20', 'Kanatlı Top']];
+/** Klan simgesi: kullanıcı adının yanında küçük rozet olarak görünür. */
+export function Crest({ id, size = 18 }: { id?: string; size?: number }) {
+  if (!id || !CLAN_CRESTS.some(([k]) => k === id)) return null;
+  return <img className="crest" src={asset(`clan-crests/${id}.png`)} width={size} height={size} alt="" loading="lazy" />;
+}
+export const UserName = ({ name, crest, size = 18 }: { name: string; crest?: string; size?: number }) => <span className="uname"><Crest id={crest} size={size} />{name}</span>;

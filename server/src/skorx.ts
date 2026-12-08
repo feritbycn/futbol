@@ -101,6 +101,9 @@ export function registerSkorx(app: express.Express, store: Store, auth: express.
     const cfg = await getCfg(), now = nowFn(), u = await load(uid); if (await settle(uid, u, now, cfg)) await save(uid, u); const d = dayStr(now);
     return { tp: u.tp, level: skxLevel(u.tp), left: u.day === d ? Math.max(0, cfg.skorx.daily - u.used) : cfg.skorx.daily, daily: cfg.skorx.daily, settled: u.settled, correct: u.correct, accuracy: accuracy(u.correct, u.settled), ranked: u.settled >= cfg.skorx.minSettled, best: u.best, streak: u.streak, owned: u.owned, equipped: u.equipped, per: u.per, preds: u.preds.slice(0, 100) };
   };
+  const CRESTS = Array.from({ length: 20 }, (_, i) => String(i + 1).padStart(2, '0'));
+  app.post('/api/me/crest', auth, async (q, r) => { const id = String(q.body?.id ?? ''); if (id && !CRESTS.includes(id)) return r.status(400).json({ error: 'invalid' }); await store.kvPut(`crest:${(q as any).user.id}`, id); r.json({ ok: true, id }); });
+  app.get('/api/me/crest', auth, async (q, r) => r.json({ id: (await store.kvGet(`crest:${(q as any).user.id}`)) || '' }));
   app.get('/api/skorx/me', auth, async (q, r) => r.json(await me((q as any).user.id)));
   app.get('/api/skorx/leaderboard', auth, async (q, r) => {
     const cat = String(q.query.cat || 'season'), g = q.query.gender === 'F' ? 'F' : q.query.gender === 'M' ? 'M' : '', cfg = await getCfg(), now = nowFn(); const rows: any[] = [];
@@ -110,7 +113,7 @@ export function registerSkorx(app: express.Express, store: Store, auth: express.
       const m = key.match(/^skx:(\d+)$/); if (!m) continue; const u = { ...newUser(), ...value } as SkxUser, usr = await store.byId(Number(m[1])); if (!usr || usr.banned) continue;
       const src = g ? u.perG[g] : u.per; let tp = 0;
       if (cat === 'all') tp = u.tp; else { const c = src[cat]; tp = c && c.key === keys[cat] ? c.tp : 0; }
-      if (tp > 0) rows.push({ user: usr.username, tp, accuracy: accuracy(u.correct, u.settled), ranked: u.settled >= cfg.skorx.minSettled, settled: u.settled });
+      if (tp > 0) rows.push({ user: usr.username, crest: (await store.kvGet(`crest:${usr.id}`)) || '', tp, accuracy: accuracy(u.correct, u.settled), ranked: u.settled >= cfg.skorx.minSettled, settled: u.settled });
     }
     rows.sort((a, b) => b.tp - a.tp); r.json({ cat, gender: g, rows: rows.slice(0, 50).map((x, i) => ({ rank: i + 1, ...x })), friends: [] });
   });

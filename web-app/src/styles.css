@@ -203,3 +203,6 @@ h4.sec{margin:12px 2px 6px;font-size:13px;color:#e8c14a;letter-spacing:.05em}
 .ccats{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ccat{padding:0;border-radius:16px;overflow:hidden;border:1px solid #23499c;background:#0b1740;color:#fff;text-align:start;cursor:pointer}
 .cart{height:92px;display:grid;place-items:center;background-size:cover;background-position:center;color:#ffffffd9}.cart svg{filter:drop-shadow(0 2px 8px #0009)}
 .cmeta{padding:8px 10px 10px;min-height:58px}.cmeta b{display:flex;align-items:center;gap:5px;font-size:13px}.cmeta small{display:block;color:#8da2d8;font-size:11px;margin-top:2px}
+
+.uname{display:inline-flex;align-items:center;gap:5px;vertical-align:middle}.crest{border-radius:6px;object-fit:contain;filter:drop-shadow(0 1px 3px #0009);flex:none}
+.crestgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.crestgrid button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px;border-radius:12px;border:1px solid #23499c;background:#0b1740;color:#cfe0ff;cursor:pointer}.crestgrid button img{width:48px;height:48px;object-fit:contain}.crestgrid button small{font-size:10px}.crestgrid button.on{border-color:#ffd24a;background:linear-gradient(180deg,#2a2a10,#0b1740);box-shadow:0 0 12px #ffd24a55}
