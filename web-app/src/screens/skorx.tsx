@@ -107,8 +107,11 @@ function Betting({ matches }: { matches: C.SkxMatch[] }) {
       <div className="row sm plist"><span className="sp">{t('bet.potential')}</span><b style={{ color: 'var(--green)' }}>{Math.floor(stake * total).toLocaleString()}</b></div>
       <div className="grid2"><button className="btn sec" onClick={() => setSlip([])}>{t('bet.clear')}</button><button className="btn" disabled={stake > bal} onClick={place}>{t('bet.place')}</button></div></div>}
     <div className="card"><h3>{t('bet.mine')}</h3>{cps.length === 0 && <p className="sm mut">-</p>}
-      {cps.slice(0, 20).map((c) => <div key={c.id} className={`pst ${c.status === 'won' ? 'correct' : c.status === 'lost' ? 'wrong' : 'pending'}`}><div className="sp">{c.legs.map((l) => <div key={l.match} className="sm">{l.home}-{l.away} · <b>{l.pick}</b> @{l.odds.toFixed(2)} {l.status === 'won' ? '✓' : l.status === 'lost' ? '✗' : l.status === 'void' ? '–' : ''}</div>)}<small className="mut">{t('bet.stake')} {c.stake} · {t('bet.totalOdds')} {C.couponOdds(c).toFixed(2)}</small></div>
-        <Tag c={c.status === 'won' ? 'g' : c.status === 'lost' ? 'r' : undefined}>{c.status === 'won' ? `+${c.payout}` : c.status === 'pending' ? t('skx.pending') : c.status === 'void' ? t('skx.st.void') : t('skx.st.wrong')}</Tag></div>)}</div>
+      {cps.slice(0, 20).map((c) => { const st = c.status, odd = C.couponOdds(c); return <div key={c.id} className={`cpn ${st}`}>
+        <div className="cpn-h"><div><small>{t('bet.stake')}</small><b>{c.stake}</b></div><div><small>{t('bet.totalOdds')}</small><b className="gold">{odd.toFixed(2)}</b></div><div><small>{st === 'won' ? t('bet.won') : t('bet.potential')}</small><b style={{ color: st === 'lost' ? 'var(--red)' : 'var(--green)' }}>{st === 'lost' ? 0 : st === 'won' ? c.payout : Math.floor(c.stake * odd)}</b></div>
+          <span className={`cpn-s ${st}`}>{st === 'won' ? t('bet.stWon') : st === 'lost' ? t('skx.st.wrong') : st === 'void' ? t('skx.st.void') : t('skx.pending')}</span></div>
+        {c.legs.map((l) => <div key={l.match} className="cpn-l"><span className={`cpn-i ${l.status}`}>{l.status === 'won' ? '✓' : l.status === 'lost' ? '✗' : l.status === 'void' ? '–' : '•'}</span><span className="cpn-t">{l.home} - {l.away}</span><span className="cpn-p">{l.pick}</span><b className="cpn-o">{l.odds.toFixed(2)}</b></div>)}
+        <div className="cpn-f">{new Date(c.at).toLocaleDateString()} · #{c.id}</div></div>; })}</div>
     <p className="sm mut">{t('bet.note')}</p>
   </>;
 }

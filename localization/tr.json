@@ -1511,6 +1511,8 @@
  "bet.potential": "Olası kazanç",
  "bet.clear": "Temizle",
  "bet.create": "Kupon oluştur",
+ "bet.won": "Kazanç",
+ "bet.stWon": "Kazandı",
  "bet.place": "Kuponu oyna",
  "bet.placed": "Kupon oynandı",
  "bet.mine": "Kuponlarım",

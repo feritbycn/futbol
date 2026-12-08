@@ -1511,6 +1511,8 @@
  "bet.potential": "Potential win",
  "bet.clear": "Clear",
  "bet.create": "Create coupon",
+ "bet.won": "Won",
+ "bet.stWon": "Won",
  "bet.place": "Place coupon",
  "bet.placed": "Coupon placed",
  "bet.mine": "My coupons",
