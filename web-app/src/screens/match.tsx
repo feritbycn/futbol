@@ -107,18 +107,17 @@ export function Live() {
       <div className="top"><div className="row sp" style={{ justifyContent: 'center', gap: 12 }}><Emblem club={clubOf(fx.home)} size={26} /><b className="sm">{home.short}</b><span className="big" style={{ fontSize: 24 }}>{snap.score[0]} - {snap.score[1]}</span><b className="sm">{away.short}</b><Emblem club={clubOf(fx.away)} size={26} /></div><span className="chip gold">⏱ {engine.displayMinute}'</span><span className="badge-demo">{t('match.live')}</span></div>
       <div className="content">
         <div ref={wrap} style={{ position: 'relative', width: '100%', aspectRatio: '1 / 0.64', overflow: 'hidden', borderRadius: 12 }}><canvas ref={cv} className="pitch2d" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} /></div>
-        <div className="row" style={{ margin: '8px 0' }}>
+        <div className="mctl">
           <button className="btn sm sec" onClick={() => setPaused(!paused)}>{paused ? '▶' : '⏸'}</button>
           <button className="btn sm sec" onClick={() => setSpeedMul(speedMul === 1 ? 2 : speedMul === 2 ? 4 : 1)}>x{speedMul}</button>
           <button className="btn sm" onClick={() => setPanel('tactics')}>{t('match.intervene')}</button><button className="btn sm sec" onClick={() => setPanel('subs')}>{t('match.subs')} ({snap.subsLeft[mySide]})</button>
-          <span className="sp" /><button className="btn sm sec" onClick={() => { engine.runToEnd(); setSnap(engine.snapshot()); finish(); }}>⏭ {t('match.skip')}</button></div>
-        <div className="card">
-          <div className="stat"><b>{poss}%</b><span>{t('match.possession')}</span><b>{100 - poss}%</b></div>
-          {([['shots', 'match.shots'], ['onTarget', 'match.shotsOn'], ['corners', 'match.corners'], ['fouls', 'match.fouls'], ['offsides', 'match.offsides']] as const).map(([k, l]) => <div className="stat" key={k}><b>{st.home[k]}</b><span>{t(l)}</span><b>{st.away[k]}</b></div>)}
-          <div className="stat"><b>{st.home.xg.toFixed(2)}</b><span>{t('match.xg')}</span><b>{st.away.xg.toFixed(2)}</b></div>
+          <button className="btn sm sec" onClick={() => { engine.runToEnd(); setSnap(engine.snapshot()); finish(); }}>⏭ {t('match.skip')}</button></div>
+        <div className="card"><h3>{home.short} – {away.short}</h3>
+          {([['poss', poss, 100 - poss, '%', 'match.possession'], ['sh', st.home.shots, st.away.shots, '', 'match.shots'], ['on', st.home.onTarget, st.away.onTarget, '', 'match.shotsOn'], ['co', st.home.corners, st.away.corners, '', 'match.corners'], ['fo', st.home.fouls, st.away.fouls, '', 'match.fouls'], ['of', st.home.offsides, st.away.offsides, '', 'match.offsides']] as [string, number, number, string, string][]).map(([k, a, b2, u, l]) => <div className="stat" key={k}><b>{a}{u}</b><span>{t(l)}<div className="b"><i style={{ width: `${(a / Math.max(1, a + b2)) * 100}%`, background: home.color }} /><i style={{ width: `${(b2 / Math.max(1, a + b2)) * 100}%`, background: away.color }} /></div></span><b>{b2}{u}</b></div>)}
+          <div className="stat"><b>{st.home.xg.toFixed(2)}</b><span>{t('match.xg')}<div className="b"><i style={{ width: `${(st.home.xg / Math.max(0.01, st.home.xg + st.away.xg)) * 100}%`, background: home.color }} /><i style={{ width: `${(st.away.xg / Math.max(0.01, st.home.xg + st.away.xg)) * 100}%`, background: away.color }} /></div></span><b>{st.away.xg.toFixed(2)}</b></div>
         </div>
         {att && <div className="card"><div className="row2 sm"><Icon name="crowd" size={16} /><b>{att.att.toLocaleString()}</b><span className="mut">/ {att.cap.toLocaleString()} · %{Math.round(att.fill * 100)}</span><span className="sp" /><Tag c={att.fill >= 0.95 ? 'g' : att.fill < 0.4 ? 'r' : undefined}>{t(att.fill >= 0.95 ? 'atm.full' : att.fill >= 0.7 ? 'atm.good' : att.fill >= 0.4 ? 'atm.half' : 'atm.empty')}</Tag></div></div>}
-        <div className="card"><h3>{t('match.timeline')}</h3>{events.map((e, i) => <div className="ev" key={i}><b>{e.minute}{e.extra ? `+${e.extra}` : ''}'</b><span>{<EvIcon t={e.type} />}{commentary(e, home.name, away.name)}</span></div>)}</div>
+        <div className="card"><h3>{t('match.timeline')}</h3><div className="tl">{events.map((e, i) => <div className={`tl-i ${['goal', 'penaltyScored'].includes(e.type) ? 'goal' : ['red', 'yellow'].includes(e.type) ? 'card' : ''}`} key={i}><span className="tl-m">{e.minute}{e.extra ? `+${e.extra}` : ''}'</span><span className="tl-t">{<EvIcon t={e.type} />}{commentary(e, home.name, away.name)}</span></div>)}</div></div>
       </div>
       {panel === 'tactics' && <Modal onClose={() => setPanel('')}><h3 className="gold">{t('match.intervene')}</h3><p className="sm mut">{t('tactic.warnDisruption')}</p>
         <TacticsPanel tactics={snap.tactics[mySide] as Tactics} onChange={(patch) => cmd({ type: 'tactics', patch })} />
