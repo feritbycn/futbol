@@ -391,3 +391,13 @@ export function clubNotifs(s: Save): { icon: string; key: string; p?: Record<str
 }
 export const satTone = (v: number) => satLevel(v);
 export { ledgerSum, ensureSales as _ensureSales, SLOTS, FAN_EVENTS, BIZ, DAYS_PER_ROUND, seasonRounds, usableFrac, capacities };
+
+// ------------------------------------------------------------------ Profil logosu
+/** İlk seçim (girişte) ücretsizdir; sonraki her değişim altın (kulüp parası) karşılığındadır. */
+export function changeAvatar(s: Save, id: string, cost: number): { ok: boolean; err?: string; paid?: number } {
+  if (s.avatar === id) return { ok: false, err: 'avatar.same' };
+  if (!s.avatar) { s.avatar = id; s.avatarChanges = 0; return { ok: true, paid: 0 }; } // eski kayıtlar için bir kereye mahsus ücretsiz seçim
+  if (s.money < cost) return { ok: false, err: 'transfer.noMoney' };
+  const n = (s.avatarChanges || 0) + 1; if (!book(s, { cat: 'other', amt: -cost, key: `avatar:${n}`, note: 'avatar' })) return { ok: false, err: 'common.error' };
+  s.avatar = id; s.avatarChanges = n; return { ok: true, paid: cost };
+}

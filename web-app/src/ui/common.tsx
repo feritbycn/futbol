@@ -31,7 +31,7 @@ export function ProfileBar() {
   return (
     <div className="pbar">
       <button className="pb-club" onClick={() => go('profile')}><Emblem club={s.club} size={44} />
-        <span className="pb-id"><b>{s.club.name}</b><small><UserName name={s.username} crest={s.clanCrest} size={14} /> · Lv. {s.managerLevel}</small><span className="xp"><i style={{ width: `${Math.min(100, (s.xp / need) * 100)}%` }} /></span></span></button>
+        <span className="pb-id"><b>{s.club.name}</b><small>{s.avatar && <Avatar id={s.avatar} size={14} />} <UserName name={s.username} crest={s.clanCrest} size={14} /> · Lv. {s.managerLevel}</small><span className="xp"><i style={{ width: `${Math.min(100, (s.xp / need) * 100)}%` }} /></span></span></button>
       <Capsule kind="gold" icon="coin" value={money(s.money)} onPlus={() => go('store')} />
       <Capsule kind="gem" icon="gem" value={s.diamonds.toLocaleString()} onPlus={() => go('store')} />
     </div>
@@ -84,3 +84,11 @@ export function Crest({ id, size = 18 }: { id?: string; size?: number }) {
   return <img className="crest" src={asset(`clan-crests/${id}.png`)} width={size} height={size} alt="" loading="lazy" />;
 }
 export const UserName = ({ name, crest, size = 18 }: { name: string; crest?: string; size?: number }) => <span className="uname"><Crest id={crest} size={size} />{name}</span>;
+
+export const AVATARS: [string, string][] = [['01', 'Altın Aslan'], ['02', 'Kartal'], ['03', 'Sparta'], ['04', 'Yeşil Kurt'], ['05', 'Deniz Feneri'], ['06', 'Kale'], ['07', 'Buz Ejderhası'], ['08', 'Anka Kuşu'], ['09', 'Kraliyet Tacı'], ['10', 'Kırmızı Boğa'], ['11', 'Ejderha'], ['12', 'Şövalye'], ['13', 'Panter'], ['14', 'Yelkenli'], ['15', 'Pegasus'], ['16', 'Buz Kurdu'], ['17', 'Altın Kartal'], ['18', 'Kule'], ['19', 'Hayat Ağacı'], ['20', 'Beyaz Aslan']];
+export const AVATAR_COST = 25000;
+/** Kullanıcı profil logosu. */
+export function Avatar({ id, size = 40 }: { id?: string; size?: number }) {
+  if (!id || !AVATARS.some(([k]) => k === id)) return null;
+  return <img className="avatar" src={asset(`avatars/${id}.png`)} width={size} height={size} alt="" />;
+}

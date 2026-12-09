@@ -3,7 +3,7 @@ import { STADIUM_STAGES, stadiumUpgradeCost, COUNTRIES, leagueName, getFormation
 import { t, fmt, getLang, setLang, LANGS } from '../i18n';
 import { useStore } from '../game/store';
 import * as G from '../game/state';
-import { Bar, Emblem, Tag, Nav, PlayerCard, asset, Icon, Stars, UserName, Crest, CLAN_CRESTS } from '../ui/common';
+import { Modal, Bar, Emblem, Tag, Nav, PlayerCard, asset, Icon, Stars, UserName, Crest, CLAN_CRESTS, Avatar, AVATARS, AVATAR_COST } from '../ui/common';
 import { Page, PlayerDetail } from './main';
 import * as C from '../game/club';
 import { SkorxLogo } from '../ui/brand';
@@ -105,9 +105,13 @@ export function Press() {
 }
 
 export function Profile() {
-  const s = useSave(), go = useStore((x) => x.go); const st = s.stats;
-  return <Page title={t('profile.title')} back><div className="card row"><Emblem club={s.club} size={64} /><div className="sp"><b><UserName name={s.username} crest={s.clanCrest} size={22} /></b> {s.guest && <Tag>{t('profile.guest')}</Tag>}<div className="sm mut">{t('xp.level')} {s.managerLevel}</div><div className="sm mut">{countryName(s.club.country)} · {leagueName(G.leagueOf(s.leagueId), getLang())}</div></div></div>
+  const s = useSave(), go = useStore((x) => x.go), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify); const st = s.stats; const [pick, setPick] = useState<string | null>(null); const free = !s.avatar;
+  return <Page title={t('profile.title')} back><div className="card row">{s.avatar ? <Avatar id={s.avatar} size={72} /> : <Emblem club={s.club} size={64} />}<div className="sp"><b><UserName name={s.username} crest={s.clanCrest} size={22} /></b> {s.guest && <Tag>{t('profile.guest')}</Tag>}<div className="sm mut">{t('xp.level')} {s.managerLevel}</div><div className="sm mut">{countryName(s.club.country)} · {leagueName(G.leagueOf(s.leagueId), getLang())}</div></div></div>
     <div className="card"><div className="grid3 center sm"><span>{t('profile.total')}<br /><b>{st.played}</b></span><span>{t('profile.winRate')}<br /><b>{st.played ? Math.round((st.won / st.played) * 100) : 0}%</b></span><span>{t('profile.trophies')}<br /><b>{s.trophies}</b></span></div></div>
+    <div className="card"><h3>{t('avatar.title')}</h3><p className="sm mut">{free ? t('avatar.firstFree') : t('avatar.changeCost', { n: AVATAR_COST.toLocaleString() })}</p>
+      <div className="crestgrid">{AVATARS.map(([id, nm]) => <button key={id} className={s.avatar === id ? 'on' : ''} onClick={() => id !== s.avatar && setPick(id)}><img src={asset(`avatars/${id}.png`)} alt={nm} /><small>{nm}</small></button>)}</div></div>
+    {pick && <Modal onClose={() => setPick(null)}><div className="center"><Avatar id={pick} size={96} /><h3>{AVATARS.find(([k]) => k === pick)?.[1]}</h3><p className="sm">{free ? t('avatar.freeConfirm') : t('avatar.payConfirm', { n: AVATAR_COST.toLocaleString() })}</p>
+      <div className="grid2"><button className="btn sec" onClick={() => setPick(null)}>{t('common.cancel')}</button><button className="btn" disabled={!free && s.money < AVATAR_COST} onClick={() => { const r = mut((x: G.Save) => C.changeAvatar(x, pick, AVATAR_COST)); setPick(null); notify(r.ok ? t('avatar.done') : t(r.err || 'common.error')); }}>{free ? t('avatar.choose') : <><Icon name="coin" size={14} /> {AVATAR_COST.toLocaleString()}</>}</button></div></div></Modal>}
     <div className="card sm"><div>{t('profile.created')}: {new Date(s.createdAt).toLocaleDateString()}</div><div>{t('profile.clan')}: {t('profile.noClan')}</div><div>ID: {s.club.id}</div></div></Page>;
 }
 const countryName = (cc: string) => { const c = COUNTRIES.find((x) => x.cc === cc); return c ? (getLang() === 'tr' ? c.tr : c.en) : cc; };

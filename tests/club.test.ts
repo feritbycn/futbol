@@ -115,3 +115,13 @@ describe('SkorX sanal bahis cüzdanı', () => {
     const s = mkSave('M-TR-4'); const e = C.ensureEco(s); const m = C.skxMatches(s)[0]; const w0 = C.wallet(s); C.placeCoupon(s, [{ match: m.id, pick: '2' }], 40); C.skxVoidMatch(s, m.id); expect(e.skx.wallet).toBe(w0);
   });
 });
+
+describe('profil logosu', () => {
+  it('ilk seçim ücretsiz, sonraki değişim altın karşılığı, yetersiz bakiyede reddedilir', () => {
+    const s = mkSave('M-TR-4'); s.avatar = undefined; const m0 = s.money;
+    expect(C.changeAvatar(s, '03', 25000)).toEqual({ ok: true, paid: 0 }); expect(s.money).toBe(m0);
+    expect(C.changeAvatar(s, '03', 25000).err).toBe('avatar.same');
+    expect(C.changeAvatar(s, '05', 25000).paid).toBe(25000); expect(s.money).toBe(m0 - 25000); expect(s.avatar).toBe('05');
+    s.money = 100; expect(C.changeAvatar(s, '06', 25000).ok).toBe(false); expect(s.avatar).toBe('05');
+  });
+});

@@ -3,7 +3,7 @@ import { COUNTRIES, buildWorld, countryName, leagueName, shortOf, Gender } from 
 import { t, LANGS, detectLanguage, setLang, getLang } from '../i18n';
 import { useStore } from '../game/store';
 import { newSave, world } from '../game/state';
-import { Emblem, Jersey, asset } from '../ui/common';
+import { Emblem, Jersey, asset, AVATARS } from '../ui/common';
 
 export function Splash() {
   const root = useStore((s) => s.root), save = useStore((s) => s.save);
@@ -67,13 +67,13 @@ export function ClubCreate() {
   const { params, setSave, root } = useStore() as any;
   const [name, setName] = useState(''), [country, setCountry] = useState(navigator.language.toLowerCase().startsWith('tr') ? 'TR' : 'GB'), [gender, setGender] = useState<Gender>('M');
   const [c1, setC1] = useState('#1f3a93'), [c2, setC2] = useState('#f1c40f'), [shape, setShape] = useState(0), [icon, setIcon] = useState(0), [pattern, setPattern] = useState(0), [kp, setKp] = useState(1);
-  const [stadium, setStadium] = useState(''), [slogan, setSlogan] = useState('');
+  const [stadium, setStadium] = useState(''), [slogan, setSlogan] = useState(''), [av, setAv] = useState('01');
   const lg = world().leagues.filter((l) => l.country === country && l.gender === gender).sort((a, b) => b.tier - a.tier)[0];
   const emblem = { shape, icon, pattern }, colors: [string, string] = [c1, c2];
   const start = () => {
     const nm = name.trim() || 'Yeni FK';
     const s = newSave({ lang: getLang(), username: params.username, guest: params.guest, email: params.email,
-      club: { name: nm, short: shortOf(nm), country, leagueId: lg.id, gender, colors, emblem, stadiumName: stadium || `${nm} Arena`, slogan } });
+      club: { name: nm, short: shortOf(nm), country, leagueId: lg.id, gender, colors, emblem, stadiumName: stadium || `${nm} Arena`, slogan } }); s.avatar = av; s.avatarChanges = 0;
     const u = JSON.parse(localStorage.getItem('fi-usernames') || '[]'); u.push(norm(params.username)); localStorage.setItem('fi-usernames', JSON.stringify(u));
     setSave(s); root('home');
   };
@@ -82,6 +82,8 @@ export function ClubCreate() {
     <div className="content">
       <h2 className="gold center">{t('club.create.title')}</h2>
       <div className="row" style={{ justifyContent: 'center', gap: 20 }}><Emblem club={{ colors, emblem }} size={96} /><Jersey c1={c1} c2={c2} pattern={kp} size={96} /></div>
+      <div className="card"><h3>{t('avatar.title')}</h3><p className="sm mut">{t('avatar.firstFree')}</p>
+        <div className="crestgrid">{AVATARS.map(([id, nm]) => <button key={id} className={av === id ? 'on' : ''} onClick={() => setAv(id)}><img src={asset(`avatars/${id}.png`)} alt={nm} /><small>{nm}</small></button>)}</div></div>
       <div className="card">
         <label>{t('club.name')}</label><input value={name} onChange={(e) => setName(e.target.value)} maxLength={28} />
         <p className="sm mut">{t('club.sameNameInfo')}</p>
