@@ -15,3 +15,4 @@ export * from './svg';
 export * from './cardstyle';
 export * from './clubeco';
 export * from './clubcommerce';
+export * from './clanecon';

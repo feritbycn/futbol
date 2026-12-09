@@ -10,6 +10,7 @@ import { generateBotSquad, ClubDef, createRng, Player } from '@fi/shared';
 import { MatchEngine, buildSetup, MatchResult, Side, TeamSetup, Command } from '@fi/match-engine';
 import { Store, ClubRec } from './store';
 import { registerSkorx } from './skorx';
+import { registerClanEco } from './clanecon';
 
 export interface Cfg { jwtSecret: string; adminToken: string; now?: () => number }
 const NAME_RE = /^[\p{L}\p{N}_.]{3,16}$/u;
@@ -63,6 +64,7 @@ export function createApp(store: Store, cfg: Cfg) {
   app.get('/admin/users', admin, async (_q, r) => r.json((await store.listUsers()).map((u) => ({ id: u.id, username: u.username, banned: u.banned, guest: u.guest, createdAt: u.createdAt }))));
   app.post('/admin/ban/:id', admin, async (q, r) => { await store.ban(Number(q.params.id), !!q.body?.banned); r.json({ ok: true }); });
 
+  registerClanEco(app, store, auth, admin, cfg.now || Date.now);
   registerSkorx(app, store, auth, admin, cfg.now || Date.now);
 
   // --- Canlı maç (sunucu otoriter) ---

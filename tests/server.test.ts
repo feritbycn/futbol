@@ -74,4 +74,18 @@ describe('klan', () => {
     expect((await j('/api/clan', { name: 'x', tag: 'T', crest: '99' }, lead)).status).toBe(400);
     srv.close();
   });
+  it('klan kasası uç noktaları: üye olmayan erişemez, destek bayrağı kapalı, ortak giriş eşiği, bağış idempotent', async () => {
+    const reg = async (u: string) => ({ authorization: `Bearer ${(await (await post('/api/register', { username: u, password: 'secret1' })).json()).token}` });
+    const j = (p: string, b: any, h: any) => post(p, b, h); const g = async (p: string, h: any) => (await fetch(base + p, { headers: h })).json();
+    const lead = await reg('KasaLider'); await j('/api/me/level', { level: 5 }, lead); const c = await (await j('/api/clan', { name: 'Kasa Klan', tag: 'KK', crest: '02' }, lead)).json();
+    const outsider = await reg('KasaDisari'); expect((await fetch(base + '/api/clan/vault', { headers: outsider })).status).toBe(403);
+    const hs = [lead]; for (let i = 0; i < 3; i++) { const h = await reg('KasaUye' + i); await j(`/api/clan/${c.clan.id}/join`, {}, h); hs.push(h); }
+    expect((await (await j('/api/clan/support', {}, lead)).json()).err).toBe('off'); expect((await g('/api/clan/vault', lead)).balance).toBe(0);
+    for (let i = 0; i < 2; i++) expect((await (await j('/api/clan/login', {}, hs[i])).json()).paid).toBe(false);
+    expect((await (await j('/api/clan/login', {}, hs[2])).json()).reward).toBe(200); expect((await (await j('/api/clan/login', {}, hs[3])).json()).reward).toBe(0);
+    const d1 = await (await j('/api/clan/donate', { amount: 20000, nonce: 'abcd1' }, lead)).json(); expect(d1.ok).toBe(true); expect((await (await j('/api/clan/donate', { amount: 20000, nonce: 'abcd1' }, lead)).json()).err).toBe('dup');
+    const v = await g('/api/clan/vault', lead); expect(v.balance).toBe(200 + 20000 + 500); expect(v.txs[0].next).toBe(v.balance); expect((await j('/api/clan/donate', { amount: 20000, nonce: 'x' }, lead)).status).toBe(400);
+    expect((await fetch(base + '/admin/clan-config', { method: 'PUT', headers: { 'content-type': 'application/json', 'x-admin-token': 'adm' }, body: JSON.stringify({ adSupport: { enabled: true } }) })).status).toBe(200);
+    expect((await (await j('/api/clan/support', {}, lead)).json()).amt).toBe(150);
+  });
 });
