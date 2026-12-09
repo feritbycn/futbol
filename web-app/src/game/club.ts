@@ -401,3 +401,25 @@ export function changeAvatar(s: Save, id: string, cost: number): { ok: boolean; 
   const n = (s.avatarChanges || 0) + 1; if (!book(s, { cat: 'other', amt: -cost, key: `avatar:${n}`, note: 'avatar' })) return { ok: false, err: 'common.error' };
   s.avatar = id; s.avatarChanges = n; return { ok: true, paid: cost };
 }
+
+/** Takım simgesi: ilk seçim (kulüp kurulurken) ücretsiz; sonraki değişimler altın karşılığıdır. */
+export function changeLogo(s: Save, id: string, cost: number): { ok: boolean; err?: string; paid?: number } {
+  if (s.club.logo === id) return { ok: false, err: 'avatar.same' };
+  if (!s.club.logo) { s.club.logo = id; s.logoChanges = 0; return { ok: true, paid: 0 }; }
+  if (s.money < cost) return { ok: false, err: 'transfer.noMoney' };
+  const n = (s.logoChanges || 0) + 1; if (!book(s, { cat: 'other', amt: -cost, key: `logo:${n}`, note: 'logo' })) return { ok: false, err: 'common.error' };
+  s.club.logo = id; s.logoChanges = n; return { ok: true, paid: cost };
+}
+// ------------------------------------------------------------------ Klan (yerel; çevrimiçi üyelik sunucuda)
+export const CLAN = { minLevel: 5, cost: 100000, max: 20 };
+export function createClan(s: Save, name: string, tag: string, crest: string): { ok: boolean; err?: string } {
+  name = name.trim(); tag = tag.trim().toUpperCase();
+  if (s.clan) return { ok: false, err: 'clan.already' };
+  if (s.managerLevel < CLAN.minLevel) return { ok: false, err: 'clan.level' };
+  if (name.length < 3 || name.length > 20 || !/^[A-Za-z0-9ÇĞİÖŞÜçğıöşü _-]+$/.test(name) || !/^[A-Z0-9]{2,4}$/.test(tag) || !/^\d\d$/.test(crest) || +crest < 1 || +crest > 20) return { ok: false, err: 'clan.invalid' };
+  if (s.money < CLAN.cost) return { ok: false, err: 'transfer.noMoney' };
+  if (!book(s, { cat: 'other', amt: -CLAN.cost, key: `clan:create:${s.season}:${s.round}:${name}`, note: 'clan' })) return { ok: false, err: 'common.error' };
+  s.clan = { id: `c-${Date.now().toString(36)}`, name, tag, crest, members: 1, leader: true, createdAt: Date.now() }; return { ok: true };
+}
+export function addClanMember(s: Save): { ok: boolean; err?: string } { if (!s.clan) return { ok: false, err: 'common.error' }; if (s.clan.members >= CLAN.max) return { ok: false, err: 'clan.full' }; s.clan.members++; return { ok: true }; }
+export function leaveClan(s: Save) { delete s.clan; }

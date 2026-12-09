@@ -60,3 +60,18 @@ describe('SkorX sunucu', () => {
     expect((await (await fetch(base + '/admin/config-log', { headers: A })).json()).length).toBeGreaterThan(0);
   });
 });
+
+describe('klan', () => {
+  it('seviye şartı, ücretsiz ikinci klan yok, en fazla 20 üye', async () => {
+    const { server: srv } = createApp(new MemoryStore(), { jwtSecret: 't', adminToken: 'adm' }); await new Promise<void>((r) => srv.listen(0, r)); const b = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`;
+    const j = (p: string, body: any, h: any) => fetch(b + p, { method: 'POST', headers: { 'content-type': 'application/json', ...h }, body: JSON.stringify(body) });
+    const reg = async (u: string) => ({ authorization: `Bearer ${(await (await j('/api/register', { username: u, password: 'secret1' }, {})).json()).token}` });
+    const lead = await reg('Lider1'); expect((await j('/api/clan', { name: 'Test Klan', tag: 'TK', crest: '03' }, lead)).status).toBe(403); // seviye 1
+    await j('/api/me/level', { level: 5 }, lead); const c = await (await j('/api/clan', { name: 'Test Klan', tag: 'TK', crest: '03' }, lead)).json(); expect(c.ok).toBe(true);
+    expect((await j('/api/clan', { name: 'Baska', tag: 'BK', crest: '03' }, lead)).status).toBe(409);
+    let last = 0; for (let i = 0; i < 20; i++) { const h = await reg('Uye' + i); last = (await j(`/api/clan/${c.clan.id}/join`, {}, h)).status; if (i < 19) expect(last).toBe(200); }
+    expect(last).toBe(409); // 1 lider + 19 üye = 20 dolu, 21. kişi giremez
+    expect((await j('/api/clan', { name: 'x', tag: 'T', crest: '99' }, lead)).status).toBe(400);
+    srv.close();
+  });
+});

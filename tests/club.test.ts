@@ -125,3 +125,17 @@ describe('profil logosu', () => {
     s.money = 100; expect(C.changeAvatar(s, '06', 25000).ok).toBe(false); expect(s.avatar).toBe('05');
   });
 });
+
+describe('takım simgesi ve klan kuralları', () => {
+  it('takım simgesi: ilk seçim ücretsiz, sonrası altınla', () => {
+    const s = mkSave('M-TR-4'); s.club.logo = undefined; const m0 = s.money;
+    expect(C.changeLogo(s, '02', 25000).paid).toBe(0); expect(C.changeLogo(s, '04', 25000).paid).toBe(25000); expect(s.money).toBe(m0 - 25000);
+  });
+  it('klan: seviye yetmezse kurulamaz; ücret alınır; 20 üye sınırı', () => {
+    const s = mkSave('M-TR-4'); s.money = 500000; s.managerLevel = 1;
+    expect(C.createClan(s, 'Aslanlar', 'ASL', '01').err).toBe('clan.level'); s.managerLevel = 5;
+    expect(C.createClan(s, 'x', 'ASL', '01').err).toBe('clan.invalid'); expect(C.createClan(s, 'Aslanlar', 'ASL', '99').err).toBe('clan.invalid');
+    expect(C.createClan(s, 'Aslanlar', 'ASL', '01').ok).toBe(true); expect(s.money).toBe(500000 - C.CLAN.cost); expect(C.createClan(s, 'Baska', 'BSK', '02').err).toBe('clan.already');
+    for (let i = 1; i < 20; i++) expect(C.addClanMember(s).ok).toBe(true); expect(C.addClanMember(s).err).toBe('clan.full'); expect(s.clan!.members).toBe(20);
+  });
+});

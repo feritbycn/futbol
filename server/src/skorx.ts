@@ -104,6 +104,25 @@ export function registerSkorx(app: express.Express, store: Store, auth: express.
   const CRESTS = Array.from({ length: 20 }, (_, i) => String(i + 1).padStart(2, '0'));
   app.post('/api/me/crest', auth, async (q, r) => { const id = String(q.body?.id ?? ''); if (id && !CRESTS.includes(id)) return r.status(400).json({ error: 'invalid' }); await store.kvPut(`crest:${(q as any).user.id}`, id); r.json({ ok: true, id }); });
   app.get('/api/me/crest', auth, async (q, r) => r.json({ id: (await store.kvGet(`crest:${(q as any).user.id}`)) || '' }));
+  // --- Klan: seviye şartı, en fazla 20 üye (sunucuda denetlenir) ---
+  const CLAN_MAX = 20, CLAN_MIN_LEVEL = 5;
+  const CreateClan = z.object({ name: z.string().min(3).max(20), tag: z.string().regex(/^[A-Za-z0-9]{2,4}$/), crest: z.string().regex(/^(0[1-9]|1[0-9]|20)$/) });
+  // Menajer seviyesi şimdilik istemci kaydından gelir; oyun ilerlemesi sunucuya taşındığında sunucu otoriter olacaktır.
+  app.post('/api/me/level', auth, async (q, r) => { const n = Number(q.body?.level); if (!Number.isInteger(n) || n < 1 || n > 200) return r.status(400).json({ error: 'invalid' }); await store.kvPut(`level:${(q as any).user.id}`, n); r.json({ ok: true }); });
+  app.post('/api/clan', auth, async (q, r) => {
+    const uid = (q as any).user.id as number, p = CreateClan.safeParse(q.body); if (!p.success) return r.status(400).json({ error: 'clan.invalid' });
+    const u = await store.byId(uid); if (!u || ((await store.kvGet(`level:${uid}`)) ?? u.managerLevel ?? 1) < CLAN_MIN_LEVEL) return r.status(403).json({ error: 'clan.level' });
+    if (await store.kvGet(`userclan:${uid}`)) return r.status(409).json({ error: 'clan.already' });
+    const id = `c${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`; const clan = { id, name: p.data.name, tag: p.data.tag.toUpperCase(), crest: p.data.crest, leader: uid, members: [uid] };
+    await store.kvPut(`clan:${id}`, clan); await store.kvPut(`userclan:${uid}`, id); r.json({ ok: true, clan });
+  });
+  app.post('/api/clan/:id/join', auth, async (q, r) => {
+    const uid = (q as any).user.id as number, c = await store.kvGet(`clan:${q.params.id}`); if (!c) return r.status(404).json({ error: 'not_found' });
+    if (await store.kvGet(`userclan:${uid}`)) return r.status(409).json({ error: 'clan.already' });
+    if (c.members.length >= CLAN_MAX) return r.status(409).json({ error: 'clan.full' });
+    c.members.push(uid); await store.kvPut(`clan:${c.id}`, c); await store.kvPut(`userclan:${uid}`, c.id); r.json({ ok: true, members: c.members.length });
+  });
+  app.get('/api/clan/:id', auth, async (q, r) => { const c = await store.kvGet(`clan:${q.params.id}`); if (!c) return r.status(404).json({ error: 'not_found' }); r.json({ id: c.id, name: c.name, tag: c.tag, crest: c.crest, members: c.members.length, max: CLAN_MAX }); });
   app.get('/api/skorx/me', auth, async (q, r) => r.json(await me((q as any).user.id)));
   app.get('/api/skorx/leaderboard', auth, async (q, r) => {
     const cat = String(q.query.cat || 'season'), g = q.query.gender === 'F' ? 'F' : q.query.gender === 'M' ? 'M' : '', cfg = await getCfg(), now = nowFn(); const rows: any[] = [];
@@ -113,7 +132,7 @@ export function registerSkorx(app: express.Express, store: Store, auth: express.
       const m = key.match(/^skx:(\d+)$/); if (!m) continue; const u = { ...newUser(), ...value } as SkxUser, usr = await store.byId(Number(m[1])); if (!usr || usr.banned) continue;
       const src = g ? u.perG[g] : u.per; let tp = 0;
       if (cat === 'all') tp = u.tp; else { const c = src[cat]; tp = c && c.key === keys[cat] ? c.tp : 0; }
-      if (tp > 0) rows.push({ user: usr.username, crest: (await store.kvGet(`crest:${usr.id}`)) || '', tp, accuracy: accuracy(u.correct, u.settled), ranked: u.settled >= cfg.skorx.minSettled, settled: u.settled });
+      if (tp > 0) rows.push({ user: usr.username, crest: await (async () => { const cid = await store.kvGet(`userclan:${usr.id}`); const c = cid ? await store.kvGet(`clan:${cid}`) : null; return c?.crest || ''; })(), tp, accuracy: accuracy(u.correct, u.settled), ranked: u.settled >= cfg.skorx.minSettled, settled: u.settled });
     }
     rows.sort((a, b) => b.tp - a.tp); r.json({ cat, gender: g, rows: rows.slice(0, 50).map((x, i) => ({ rank: i + 1, ...x })), friends: [] });
   });
