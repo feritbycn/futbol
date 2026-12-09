@@ -46,7 +46,7 @@ export function Live() {
   const engine = useMemo(() => new MatchEngine(cfg), []);
   const mySide: Side = fx.home === G.MY_ID ? 'home' : 'away';
   const att = useMemo(() => C.attendanceInfo(save, fx), []);
-  const cv = useRef<HTMLCanvasElement>(null);
+  const cv = useRef<HTMLCanvasElement>(null); const wrap = useRef<HTMLDivElement>(null);
   const [events, setEvents] = useState<MatchEvent[]>([]), [snap, setSnap] = useState(() => engine.snapshot()), [paused, setPaused] = useState(false), [panel, setPanel] = useState<string>(''), [speedMul, setSpeedMul] = useState(1);
   const prev = useRef<Frame>(engine.frame()), cur = useRef<Frame>(engine.frame()), acc = useRef(0), t0 = useRef(performance.now()), ended = useRef(false), pausedRef = useRef(false), lastTs = useRef(0);
   pausedRef.current = paused || !!panel;
@@ -79,7 +79,7 @@ export function Live() {
   const speedMulRef = useRef(1); speedMulRef.current = speedMul;
 
   function draw(a: number) {
-    const c = cv.current; if (!c) return; const W = c.clientWidth, H = Math.round(W * 0.64); if (c.width !== W * 2) { c.width = W * 2; c.height = H * 2; c.style.height = `${H}px`; }
+    const c = cv.current, w = wrap.current; if (!c || !w) return; const W = Math.min(w.clientWidth, 560), H = Math.round(W * 0.64); if (W < 50) return; if (c.width !== W * 2) { c.width = W * 2; c.height = H * 2; }
     const g = c.getContext('2d')!; g.setTransform(2, 0, 0, 2, 0, 0);
     g.fillStyle = '#0d4d26'; g.fillRect(0, 0, W, H);
     for (let i = 0; i < 10; i++) { g.fillStyle = i % 2 ? '#0f5a2c' : '#0d4d26'; g.fillRect((i * W) / 10, 0, W / 10, H); }
@@ -101,11 +101,12 @@ export function Live() {
   const myActive = snap.lineups.filter((l) => l.side === mySide && l.active && !l.sentOff); const bench = snap.lineups.filter((l) => l.side === mySide && !l.active && !l.sentOff);
   const byId = new Map([...home.lineup.map((l) => l.player), ...home.bench, ...away.lineup.map((l) => l.player), ...away.bench].map((p) => [p.id, p]));
   const [subOut, setSubOut] = useState('');
+  const clubOf = (id: string) => (id === G.MY_ID ? save.club : G.clubDef(save, id));
   return (
     <div className="app" style={{ height: '100%' }}>
-      <div className="top"><div className="row sp" style={{ justifyContent: 'center', gap: 12 }}><Emblem club={{ colors: [home.color, '#fff'], emblem: { shape: 0, icon: 0, pattern: 0 } }} size={26} /><b className="sm">{home.short}</b><span className="big" style={{ fontSize: 24 }}>{snap.score[0]} - {snap.score[1]}</span><b className="sm">{away.short}</b><Emblem club={{ colors: [away.color, '#fff'], emblem: { shape: 0, icon: 0, pattern: 0 } }} size={26} /></div><span className="chip gold">⏱ {engine.displayMinute}'</span><span className="badge-demo">{t('match.live')}</span></div>
+      <div className="top"><div className="row sp" style={{ justifyContent: 'center', gap: 12 }}><Emblem club={clubOf(fx.home)} size={26} /><b className="sm">{home.short}</b><span className="big" style={{ fontSize: 24 }}>{snap.score[0]} - {snap.score[1]}</span><b className="sm">{away.short}</b><Emblem club={clubOf(fx.away)} size={26} /></div><span className="chip gold">⏱ {engine.displayMinute}'</span><span className="badge-demo">{t('match.live')}</span></div>
       <div className="content">
-        <canvas ref={cv} className="pitch2d" style={{ width: '100%', height: 200 }} />
+        <div ref={wrap} style={{ position: 'relative', width: '100%', aspectRatio: '1 / 0.64', overflow: 'hidden', borderRadius: 12 }}><canvas ref={cv} className="pitch2d" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} /></div>
         <div className="row" style={{ margin: '8px 0' }}>
           <button className="btn sm sec" onClick={() => setPaused(!paused)}>{paused ? '▶' : '⏸'}</button>
           <button className="btn sm sec" onClick={() => setSpeedMul(speedMul === 1 ? 2 : speedMul === 2 ? 4 : 1)}>x{speedMul}</button>
